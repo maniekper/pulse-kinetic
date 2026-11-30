@@ -3,14 +3,51 @@
 let timerRunning = false;
 let currentExIndex = 0;
 let restInterval = null;
+let globalTimerInterval = null;
+let workoutStartTimestamp = 0;
 let currentRestSeconds = 0;
 let maxRestSeconds = 0;
+let restEndTimestamp = 0;
 const circumference = 552.92;
 let isIntentionalExit = false;
 let isMobileRestMinimized = false;
+let wakeLockSentinel = null;
 
 const KG_TO_LBS = 2.2046226218;
 const LBS_TO_KG = 0.45359237;
+
+/**
+ * Prosi przeglądarkę o utrzymanie włączonego ekranu podczas aktywnego treningu.
+ */
+async function requestScreenWakeLock() {
+    if (!("wakeLock" in navigator) || document.hidden) {
+        return;
+    }
+
+    try {
+        if (wakeLockSentinel && !wakeLockSentinel.released) {
+            return;
+        }
+        wakeLockSentinel = await navigator.wakeLock.request("screen");
+        wakeLockSentinel.addEventListener("release", () => {
+            wakeLockSentinel = null;
+        });
+    } catch (e) {
+        // Np. niski poziom baterii, brak gestu użytkownika po odświeżeniu lub brak wsparcia
+    }
+}
+
+/**
+ * Zwalnia blokadę wygaszacza ekranu po zakończeniu lub opuszczeniu treningu.
+ */
+async function releaseScreenWakeLock() {
+    if (wakeLockSentinel && !wakeLockSentinel.released) {
+        try {
+            await wakeLockSentinel.release();
+        } catch (e) {}
+    }
+    wakeLockSentinel = null;
+}
 
 /**
  * Formatuje wartość ciężaru w KG do czytelnej postaci (bez zbędnych zer po przecinku).
@@ -128,7 +165,6 @@ function updateExerciseRemainingTime() {
         return;
     }
 
-    // Doliczamy ok. 60s na zmianę maszyny pomiędzy pozostałymi ćwiczeniami
     const transitionsSeconds = Math.max(0, unfinishedBlocksCount - 1) * 60;
     remainingTotalSeconds += transitionsSeconds;
 
@@ -169,9 +205,7 @@ function resolveDumbbellStepKg(currentWeightKg, system = "us_2_5kg") {
 }
 
 /**
- * Wyznacza efektywny krok zmiany ciężaru (w KG) dla danego bloku ćwiczenia:
- * priorytet ma własny krok użytkownika, a w dalszej kolejności typ sprzętu
- * (hantle, krążki/sztanga, wyciąg, mały stos, ciężki stos).
+ * Wyznacza efektywny krok zmiany ciężaru (w KG) dla danego bloku ćwiczenia.
  */
 function getEffectiveStepKg(block, currentWeightKg = 0) {
     if (!block) return 2.5;
@@ -203,13 +237,11 @@ function getEffectiveStepKg(block, currentWeightKg = 0) {
         return currentWeightKg > 0 && currentWeightKg <= 20.0 ? 2.5 : 5.0;
     }
 
-    // stack_heavy
     return Number.isFinite(savedStep) && savedStep > 0 ? savedStep : 5.0;
 }
 
 /**
- * Przelicza krok zmiany ciężaru na aktualnie wyświetlaną jednostkę (KG lub LBS),
- * uwzględniając standardowe skoki sprzętu w funtach, gdy użytkownik nie ustawił własnego kroku.
+ * Przelicza krok zmiany ciężaru na aktualnie wyświetlaną jednostkę (KG lub LBS).
  */
 function getStepInDisplayUnit(block, currentWeightKg = 0) {
     const unit = block ? block.getAttribute("data-unit") || "kg" : "kg";
@@ -237,8 +269,7 @@ function getStepInDisplayUnit(block, currentWeightKg = 0) {
 }
 
 /**
- * Przełącza jednostkę ciężaru (KG / LBS) dla wybranego ćwiczenia,
- * aktualizując stan przycisków oraz wartości w aktywnych i ukończonych seriach.
+ * Przełącza jednostkę ciężaru (KG / LBS) dla wybranego ćwiczenia.
  */
 window.setExerciseUnit = function (btnEl, targetUnit) {
     const block = btnEl.closest(".exercise-block");
@@ -274,8 +305,7 @@ window.setExerciseUnit = function (btnEl, targetUnit) {
 };
 
 /**
- * Zwiększa lub zmniejsza ciężar w polu serii o wyznaczony krok (direction: 1 lub -1),
- * zapisuje przeliczoną wartość w KG oraz uruchamia wykrywanie skoku między seriami.
+ * Zwiększa lub zmniejsza ciężar w polu serii o wyznaczony krok (direction: 1 lub -1).
  */
 window.adjustWeightValue = function (inputId, direction) {
     const input = document.getElementById(inputId);
@@ -313,7 +343,7 @@ window.adjustWeightValue = function (inputId, direction) {
 
 /**
  * Analizuje kolejne ciężary wpisane w seriach danego ćwiczenia i po wykryciu różnicy
- * aktualizuje krok w DOM oraz wysyła go na backend, aby zapisać go dla użytkownika.
+ * aktualizuje krok w DOM oraz wysyła go na backend.
  */
 function detectAndSyncIncrementStep(block) {
     if (!block) return;
@@ -404,7 +434,11 @@ window.minimizeMobileRestOverlay = function () {
         mobileOverlay.classList.add("hidden");
         mobileOverlay.classList.remove("flex");
     }
-    if (miniBar && window.innerWidth < 1024 && currentRestSeconds > 0) {
+    if (
+        miniBar &&
+        window.innerWidth < 1024 &&
+        (currentRestSeconds > 0 || restEndTimestamp > Date.now())
+    ) {
         miniBar.classList.remove("hidden");
     }
 };
@@ -421,7 +455,11 @@ window.expandMobileRestOverlay = function () {
     if (miniBar) {
         miniBar.classList.add("hidden");
     }
-    if (mobileOverlay && window.innerWidth < 1024 && currentRestSeconds > 0) {
+    if (
+        mobileOverlay &&
+        window.innerWidth < 1024 &&
+        (currentRestSeconds > 0 || restEndTimestamp > Date.now())
+    ) {
         mobileOverlay.classList.remove("hidden");
         mobileOverlay.classList.add("flex");
     }
@@ -429,10 +467,12 @@ window.expandMobileRestOverlay = function () {
 
 /**
  * Ukrywa ekran powitalny (overlay), uruchamia główny zegar treningu,
- * blokuje orientację pionową i wyświetla pierwsze ćwiczenie.
+ * blokuje orientację pionową i wygaszanie ekranu oraz wyświetla pierwsze ćwiczenie.
  */
 window.startWorkoutSession = function () {
     lockPortraitOrientation();
+    requestScreenWakeLock();
+
     const overlay = document.getElementById("readyOverlay");
     if (overlay) {
         overlay.style.opacity = "0";
@@ -443,19 +483,25 @@ window.startWorkoutSession = function () {
                 startGlobalTimer();
             }
         }, 500);
+    } else if (!timerRunning) {
+        timerRunning = true;
+        startGlobalTimer();
     }
     showExercise(0);
 };
 
 /**
- * Przełącza aktywne ćwiczenie o wskazany kierunek (-1 poprzednie, +1 następne)
- * i przerywa aktywną przerwę.
+ * Przełącza aktywne ćwiczenie o wskazany kierunek (-1 poprzednie, +1 następne),
+ * zachowując aktywną przerwę w zminimalizowanym pasku.
  */
 window.navigateExercise = function (direction) {
-    window.skipRestTime();
     const blocks = document.querySelectorAll(".exercise-block");
     let newIndex = currentExIndex + direction;
     if (newIndex >= 0 && newIndex < blocks.length) {
+        if (restEndTimestamp > Date.now() || currentRestSeconds > 0) {
+            window.minimizeMobileRestOverlay();
+            syncRestFromClock();
+        }
         showExercise(newIndex);
     }
 };
@@ -546,7 +592,10 @@ function showExercise(index) {
     const targetDataEl = document.getElementById("targetRestTimeData");
     if (targetDataEl)
         targetDataEl.setAttribute("data-time", activeBlockRestTime);
-    maxRestSeconds = parseInt(activeBlockRestTime);
+
+    if (restEndTimestamp <= Date.now()) {
+        maxRestSeconds = parseInt(activeBlockRestTime, 10) || 120;
+    }
 
     blocks.forEach((block, i) => {
         block.style.display = i === index ? "block" : "none";
@@ -701,7 +750,7 @@ function recalculateInitialStats() {
 
 /**
  * Odświeża liczniki ukończonych serii, tonażu, pasek postępu, wizualne aktywowanie serii
- * oraz pozostały czas do końca bieżącego ćwiczenia.
+ * oraz pozostały czas do końca treningu.
  */
 function updateStats() {
     let elCompleted = document.getElementById("setsCompletedCounter");
@@ -721,23 +770,36 @@ function updateStats() {
 }
 
 /**
- * Uruchamia licznik całkowitego czasu trwania sesji treningowej w formacie MM:SS / HH:MM:SS.
+ * Synchronizuje główny licznik sesji na podstawie znacznika czasu startu treningu.
+ */
+function syncGlobalTimerFromClock() {
+    if (!workoutStartTimestamp) return;
+    const workoutSeconds = Math.max(
+        0,
+        Math.floor((Date.now() - workoutStartTimestamp) / 1000),
+    );
+    const h = Math.floor(workoutSeconds / 3600);
+    const m = Math.floor((workoutSeconds % 3600) / 60);
+    const s = workoutSeconds % 60;
+    let formattedStr = h > 0 ? (h < 10 ? "0" + h : h) + ":" : "";
+    formattedStr += (m < 10 ? "0" + m : m) + ":" + (s < 10 ? "0" + s : s);
+
+    const t1 = document.getElementById("globalWorkoutTimer");
+    const t2 = document.getElementById("sessionTimerBottom");
+    if (t1) t1.innerText = formattedStr;
+    if (t2) t2.innerText = formattedStr;
+}
+
+/**
+ * Uruchamia główny zegar czasu trwania sesji treningowej oparty o Date.now().
  */
 function startGlobalTimer() {
-    let workoutSeconds = 0;
-    setInterval(() => {
-        workoutSeconds++;
-        let h = Math.floor(workoutSeconds / 3600);
-        let m = Math.floor((workoutSeconds % 3600) / 60);
-        let s = workoutSeconds % 60;
-        let formattedStr = h > 0 ? (h < 10 ? "0" + h : h) + ":" : "";
-        formattedStr += (m < 10 ? "0" + m : m) + ":" + (s < 10 ? "0" + s : s);
-
-        let t1 = document.getElementById("globalWorkoutTimer");
-        let t2 = document.getElementById("sessionTimerBottom");
-        if (t1) t1.innerText = formattedStr;
-        if (t2) t2.innerText = formattedStr;
-    }, 1000);
+    if (!workoutStartTimestamp) {
+        workoutStartTimestamp = Date.now();
+    }
+    clearInterval(globalTimerInterval);
+    syncGlobalTimerFromClock();
+    globalTimerInterval = setInterval(syncGlobalTimerFromClock, 500);
 }
 
 /**
@@ -745,6 +807,7 @@ function startGlobalTimer() {
  */
 function showStartRestButton() {
     clearInterval(restInterval);
+    restEndTimestamp = 0;
     let timerView = document.getElementById("timerView");
     let startRestBtn = document.getElementById("startRestBtn");
     if (timerView) timerView.classList.add("hidden");
@@ -762,21 +825,67 @@ window.initiateRest = function () {
 
     const targetDataEl = document.getElementById("targetRestTimeData");
     let timeToSet = targetDataEl
-        ? parseInt(targetDataEl.getAttribute("data-time"))
+        ? parseInt(targetDataEl.getAttribute("data-time"), 10)
         : 120;
-    if (isNaN(timeToSet)) timeToSet = 120;
+    if (isNaN(timeToSet) || timeToSet <= 0) timeToSet = 120;
 
     startRestTimer(timeToSet);
 };
 
 /**
- * Uruchamia odliczanie przerwy o zadanej liczbie sekund i zarządza widocznością
- * pełnoekranowego widoku przerwy oraz kompaktowego paska na urządzeniach mobilnych.
+ * Synchronizuje stan i wyświetlanie stopera przerwy z realnym zegarem (Date.now()),
+ * dzięki czemu minimalizacja lub uśpienie karty nie zatrzymuje odliczania.
+ */
+function syncRestFromClock() {
+    if (!restEndTimestamp) return;
+
+    const remaining = Math.max(
+        0,
+        Math.ceil((restEndTimestamp - Date.now()) / 1000),
+    );
+    currentRestSeconds = remaining;
+    updateRestDisplay();
+
+    if (remaining <= 0) {
+        restEndTimestamp = 0;
+        clearInterval(restInterval);
+
+        const display = document.getElementById("restTimerDisplay");
+        if (display) {
+            display.innerText = "GOTOWY!";
+            display.classList.replace(
+                "text-on-surface",
+                "text-primary-container",
+            );
+        }
+
+        const circle = document.getElementById("restTimerCircle");
+        if (circle) circle.style.strokeDashoffset = 0;
+
+        const mobileOverlay = document.getElementById("mobileRestOverlay");
+        const miniBar = document.getElementById("mobileRestMiniBar");
+        if (mobileOverlay) {
+            mobileOverlay.classList.add("hidden");
+            mobileOverlay.classList.remove("flex");
+        }
+        if (miniBar) miniBar.classList.add("hidden");
+
+        isMobileRestMinimized = false;
+        hideMobileCoachBox();
+    }
+}
+
+/**
+ * Uruchamia odliczanie przerwy o zadanej liczbie sekund na bazie znacznika czasu końca
+ * i zarządza widocznością pełnoekranowego widoku przerwy oraz mini-paska na telefonie.
  */
 function startRestTimer(duration) {
     clearInterval(restInterval);
-    currentRestSeconds = duration;
-    maxRestSeconds = duration > maxRestSeconds ? duration : maxRestSeconds;
+    const safeDuration = Math.max(1, Math.round(duration));
+    currentRestSeconds = safeDuration;
+    maxRestSeconds =
+        safeDuration > maxRestSeconds ? safeDuration : maxRestSeconds;
+    restEndTimestamp = Date.now() + safeDuration * 1000;
 
     const mobileOverlay = document.getElementById("mobileRestOverlay");
     const miniBar = document.getElementById("mobileRestMiniBar");
@@ -802,33 +911,8 @@ function startRestTimer(duration) {
         display.classList.replace("text-primary-container", "text-on-surface");
     }
 
-    updateRestDisplay();
-
-    restInterval = setInterval(() => {
-        if (currentRestSeconds <= 0) {
-            clearInterval(restInterval);
-            if (display) {
-                display.innerText = "GOTOWY!";
-                display.classList.replace(
-                    "text-on-surface",
-                    "text-primary-container",
-                );
-            }
-            const circle = document.getElementById("restTimerCircle");
-            if (circle) circle.style.strokeDashoffset = 0;
-
-            if (mobileOverlay) {
-                mobileOverlay.classList.add("hidden");
-                mobileOverlay.classList.remove("flex");
-            }
-            if (miniBar) miniBar.classList.add("hidden");
-            isMobileRestMinimized = false;
-            hideMobileCoachBox();
-        } else {
-            currentRestSeconds--;
-            updateRestDisplay();
-        }
-    }, 1000);
+    syncRestFromClock();
+    restInterval = setInterval(syncRestFromClock, 250);
 }
 
 /**
@@ -848,8 +932,9 @@ function updateRestDisplay() {
     if (mobileDisplay) mobileDisplay.innerText = formattedStr;
     if (mobileMiniDisplay) mobileMiniDisplay.innerText = formattedStr;
 
-    let fraction = currentRestSeconds / maxRestSeconds;
+    let fraction = maxRestSeconds > 0 ? currentRestSeconds / maxRestSeconds : 0;
     if (fraction > 1) fraction = 1;
+    if (fraction < 0) fraction = 0;
 
     const circle = document.getElementById("restTimerCircle");
     if (circle) circle.style.strokeDashoffset = circumference * (1 - fraction);
@@ -865,15 +950,25 @@ function updateRestDisplay() {
  * Dodaje określoną liczbę sekund do aktualnej przerwy lub uruchamia przerwę od nowa.
  */
 window.addRestTime = function (seconds) {
-    if (currentRestSeconds <= 0) currentRestSeconds = 0;
-    currentRestSeconds += seconds;
-
     const startBtn = document.getElementById("startRestBtn");
-    if (startBtn && !startBtn.classList.contains("hidden")) {
-        window.initiateRest();
-    } else {
-        startRestTimer(currentRestSeconds);
+    const isRestHidden = startBtn && !startBtn.classList.contains("hidden");
+
+    if (isRestHidden || restEndTimestamp <= 0) {
+        let timerView = document.getElementById("timerView");
+        if (startBtn) startBtn.classList.add("hidden");
+        if (timerView) timerView.classList.remove("hidden");
+        maxRestSeconds = Math.max(maxRestSeconds, seconds);
+        startRestTimer(seconds);
+        return;
     }
+
+    const remainingNow = Math.max(
+        0,
+        Math.ceil((restEndTimestamp - Date.now()) / 1000),
+    );
+    const newTotal = remainingNow + seconds;
+    maxRestSeconds = Math.max(maxRestSeconds, newTotal);
+    startRestTimer(newTotal);
 };
 
 /**
@@ -893,6 +988,7 @@ window.skipRestTime = function () {
     isMobileRestMinimized = false;
     hideMobileCoachBox();
     clearInterval(restInterval);
+    restEndTimestamp = 0;
     currentRestSeconds = 0;
 
     try {
@@ -1187,8 +1283,6 @@ window.saveSet = function (setId, btnElement) {
                             currentBlock.querySelectorAll(".set-row.opacity-50")
                                 .length;
 
-                    // Przy przejściu do kolejnego ćwiczenia zwijamy pełny ekran przerwy do mini-paska,
-                    // aby użytkownik mógł od razu przeglądać nadchodzące ćwiczenie.
                     isMobileRestMinimized = Boolean(isExerciseFinished);
 
                     let timerView = document.getElementById("timerView");
@@ -1272,6 +1366,8 @@ window.closeCustomConfirm = function () {
  */
 window.submitWorkoutForm = function () {
     isIntentionalExit = true;
+    releaseScreenWakeLock();
+
     const finishUrlEl = document.getElementById("trackerFinishUrl");
     const finishAction = finishUrlEl
         ? finishUrlEl.value
@@ -1326,7 +1422,7 @@ function goToNextIncompleteExercise() {
 }
 
 /**
- * Inicjalizuje statystyki, blokady serii, blokadę odświeżania oraz orientacji po załadowaniu DOM.
+ * Inicjalizuje statystyki, blokady serii, synchronizację zegarów oraz Wake Lock po załadowaniu DOM.
  */
 document.addEventListener("DOMContentLoaded", () => {
     lockPortraitOrientation();
@@ -1335,6 +1431,52 @@ document.addEventListener("DOMContentLoaded", () => {
     updateStats();
     syncSequentialSetLocks();
     updateExerciseRemainingTime();
+
+    const overlay = document.getElementById("readyOverlay");
+    const isOverlayHidden =
+        !overlay ||
+        overlay.style.display === "none" ||
+        getComputedStyle(overlay).display === "none";
+
+    if (isOverlayHidden && !timerRunning) {
+        timerRunning = true;
+        startGlobalTimer();
+        requestScreenWakeLock();
+    }
+
+    const ensureWakeLockOnInteraction = () => {
+        if (timerRunning && (!wakeLockSentinel || wakeLockSentinel.released)) {
+            requestScreenWakeLock();
+        }
+    };
+    document.addEventListener("pointerdown", ensureWakeLockOnInteraction, {
+        passive: true,
+    });
+    document.addEventListener("keydown", ensureWakeLockOnInteraction, {
+        passive: true,
+    });
+
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+            if (timerRunning) {
+                requestScreenWakeLock();
+                syncGlobalTimerFromClock();
+            }
+            if (restEndTimestamp > 0) {
+                syncRestFromClock();
+            }
+        }
+    });
+
+    window.addEventListener("focus", () => {
+        if (timerRunning) {
+            requestScreenWakeLock();
+            syncGlobalTimerFromClock();
+        }
+        if (restEndTimestamp > 0) {
+            syncRestFromClock();
+        }
+    });
 
     document.querySelectorAll(".weight-input").forEach((input) => {
         input.addEventListener("change", () => {
@@ -1384,15 +1526,18 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     window.addEventListener("beforeunload", function (e) {
-        if (!isIntentionalExit) {
-            e.preventDefault();
-            e.returnValue = "";
+        if (isIntentionalExit) {
+            releaseScreenWakeLock();
+            return;
         }
+        e.preventDefault();
+        e.returnValue = "";
     });
 
     document.querySelectorAll("form").forEach((form) => {
         form.addEventListener("submit", () => {
             isIntentionalExit = true;
+            releaseScreenWakeLock();
         });
     });
 });
