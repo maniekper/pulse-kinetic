@@ -152,15 +152,23 @@ class GeneratorController extends AbstractController
         $weeks = (int) $request->getSession()->get('gen_weeks', 4);
         $excludedMuscleIds = $request->request->all('excluded_muscles') ?? [];
 
-        try {
-            $plan = $planGenerator->generatePlan($user, $daysPerWeek, $weeks, $excludedMuscleIds);
-        } catch (\InvalidArgumentException $e) {
-            $this->addFlash('danger', $e->getMessage());
-            return $this->redirectToRoute('app_generator_exclusions');
-        }
+        $fromCompletedCycle = (bool) $request->getSession()->get('gen_from_completed_cycle', false);
+        $priorityMuscleIds = $fromCompletedCycle
+            ? ($request->getSession()->get('gen_priority_muscles') ?? [])
+            : [];
+
+        $plan = $planGenerator->generatePlan(
+            $user,
+            $daysPerWeek,
+            $weeks,
+            $excludedMuscleIds,
+            $priorityMuscleIds
+        );
 
         $request->getSession()->remove('gen_days');
         $request->getSession()->remove('gen_weeks');
+        $request->getSession()->remove('gen_priority_muscles');
+        $request->getSession()->remove('gen_from_completed_cycle');
 
         return $this->redirectToRoute('app_generator_success', ['id' => $plan->getId()]);
     }

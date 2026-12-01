@@ -264,11 +264,13 @@ class TrackerController extends AbstractController
             $totalPlannedSessions = $uniqueDaysCount * $weeks;
 
             if ($completedSessionsCount >= $totalPlannedSessions) {
-                $plan->setName($plan->getName() . ' [ZAKOŃCZONY]');
+                if (!str_contains((string) $plan->getName(), '[ZAKOŃCZONY]')) {
+                    $plan->setName($plan->getName() . ' [ZAKOŃCZONY]');
+                }
                 $em->flush();
 
-                $this->addFlash('success', 'GRATULACJE! Ukończyłeś ' . $totalPlannedSessions . ' treningów i zamknąłeś ten mezocykl! Organizm zaadaptował się do starych bodźców. Pora wygenerować nowy protokół.');
-                return $this->redirectToRoute('app_generator_start');
+                $this->addFlash('success', 'GRATULACJE! Ukończyłeś ' . $totalPlannedSessions . ' treningów i zamknąłeś ten mezocykl! Przejrzyj progres partii i zdecyduj, co poprawić w kolejnym cyklu.');
+                return $this->redirectToRoute('app_cycle_review', ['id' => $plan->getId()]);
             }
         }
 

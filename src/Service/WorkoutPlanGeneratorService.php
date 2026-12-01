@@ -12,10 +12,6 @@ use Doctrine\ORM\EntityManagerInterface;
 
 class WorkoutPlanGeneratorService
 {
-    /**
-     * Kompletne mapowanie grup treningowych na docelowy słownik 24 mięśni.
-     * Dodanie nowych maszyn na dowolny z tych mięśni automatycznie włączy je do generatora.
-     */
     private const ANATOMY_MAP = [
         'Klatka piersiowa' => [
             'Klatka piersiowa - środek',
@@ -70,11 +66,6 @@ class WorkoutPlanGeneratorService
         ],
     ];
 
-    /**
-     * Sloty priorytetowe dla każdej grupy.
-     * Jeśli baza nie ma jeszcze ćwiczenia dla konkretnego slotu (np. Kaptur, Skośne brzucha, Odwodziciele),
-     * slot jest pomijany i uzupełniany z ogólnej puli tej grupy (fallback).
-     */
     private const SLOT_DEFINITIONS = [
         'Klatka piersiowa' => [
             ['primary' => ['Klatka piersiowa - środek'], 'mechanic' => 'compound'],
@@ -134,9 +125,6 @@ class WorkoutPlanGeneratorService
         ],
     ];
 
-    /**
-     * Wzorce ruchowe, których NIE dublujemy w ramach jednej sesji podczas dobierania zapasowych ćwiczeń.
-     */
     private const UNIQUE_PATTERNS_IN_SESSION = [
         'squat',
         'hinge',
@@ -151,36 +139,55 @@ class WorkoutPlanGeneratorService
 
     /**
      * @param int[] $excludedMuscleIds
+     * @param int[] $priorityMuscleIds
      */
-    public function generatePlan(User $user, int $daysPerWeek, int $weeks, array $excludedMuscleIds = []): WorkoutPlan
-    {
+    public function generatePlan(
+        User $user,
+        int $daysPerWeek,
+        int $weeks,
+        array $excludedMuscleIds = [],
+        array $priorityMuscleIds = []
+    ): WorkoutPlan {
         $excludedMuscleIds = array_map('intval', $excludedMuscleIds);
+        $priorityMuscleIds = array_map('intval', $priorityMuscleIds);
+
         $userGoal = $user->getCurrentGoal();
         $goalName = $userGoal ? $userGoal->getName() : 'Trening';
+        $goalMode = $this->resolveGoalMode($goalName);
 
-        // 1. Rozwiązujemy wykluczenia (wykluczenie grupy ogólnej wyklucza też jej aktony)
         $allMuscles = $this->muscleRepository->findAll();
         $excludedMuscleNames = [];
+        $priorityMuscleNames = [];
         $activeMuscleNames = [];
 
         foreach ($allMuscles as $muscle) {
-            if (in_array($muscle->getId(), $excludedMuscleIds, true)) {
-                $name = $muscle->getName();
+            $id = $muscle->getId();
+            $name = (string) $muscle->getName();
+
+            if (in_array($id, $excludedMuscleIds, true)) {
                 $excludedMuscleNames[] = $name;
                 if (isset(self::ANATOMY_MAP[$name])) {
                     $excludedMuscleNames = array_merge($excludedMuscleNames, self::ANATOMY_MAP[$name]);
                 }
             } else {
-                $activeMuscleNames[] = $muscle->getName();
+                $activeMuscleNames[] = $name;
+            }
+
+            if (in_array($id, $priorityMuscleIds, true) && !in_array($id, $excludedMuscleIds, true)) {
+                $priorityMuscleNames[] = $name;
+                if (isset(self::ANATOMY_MAP[$name])) {
+                    $priorityMuscleNames = array_merge($priorityMuscleNames, self::ANATOMY_MAP[$name]);
+                }
             }
         }
+
         $excludedMuscleNames = array_unique($excludedMuscleNames);
+        $priorityMuscleNames = array_unique($priorityMuscleNames);
 
         if (empty($activeMuscleNames)) {
             throw new \InvalidArgumentException('Wykluczyłeś wszystkie partie ciała! System nie ma z czego zbudować planu.');
         }
 
-        // 2. Filtrujemy dostępne maszyny siłowe (bez cardio i bez wykluczonych partii)
         $availableMachines = [];
         foreach ($this->machineRepository->findAll() as $machine) {
             if ($this->isCardioMachine($machine)) {
@@ -199,7 +206,6 @@ class WorkoutPlanGeneratorService
             throw new \InvalidArgumentException('Brak dostępnych ćwiczeń po zastosowaniu wykluczeń.');
         }
 
-        // 3. Wybieramy blueprint pod liczbę dni i płeć
         $gender = strtolower($user->getGender() ?? '');
         $isFemale = in_array($gender, ['kobieta', 'female'], true);
         $masterBlueprint = $this->getBlueprint($daysPerWeek, $isFemale);
@@ -212,7 +218,6 @@ class WorkoutPlanGeneratorService
         $plan->setName($goalName . $planSuffix);
         $this->entityManager->persist($plan);
 
-        // Śledzimy użycie maszyn w całym tygodniu, żeby kolejne dni rotowały sprzętem
         $usedMachineIdsInPlan = [];
 
         for ($sessionNum = 1; $sessionNum <= $daysPerWeek; $sessionNum++) {
@@ -226,9 +231,9 @@ class WorkoutPlanGeneratorService
             $secondaryHitsInSession = [];
             $unfilledDeficit = 0;
 
-            // --- PASS 1: Dobieramy ćwiczenia dla każdej grupy wg slotów i synergii ---
             foreach ($dayBlueprint as $targetGroup => $baseTargetCount) {
                 $groupSpecificMuscles = self::ANATOMY_MAP[$targetGroup] ?? [$targetGroup];
+                $isPriorityGroup = !empty(array_intersect($groupSpecificMuscles, $priorityMuscleNames));
 
                 $targetCount = $this->adjustCountForSynergy(
                     $targetGroup,
@@ -237,23 +242,33 @@ class WorkoutPlanGeneratorService
                     $secondaryHitsInSession
                 );
 
+                if ($isPriorityGroup && $goalMode === 'hypertrophy') {
+                    $targetCount = $this->applyHypertrophyPriorityCount($targetCount);
+                }
+
                 $groupPool = array_values(array_filter(
                     $availableMachines,
                     fn(Machine $m) => !empty(array_intersect($this->getMuscleNames($m->getPrimaryMuscles()), $groupSpecificMuscles))
                 ));
 
+                if ($isPriorityGroup && !empty($groupPool)) {
+                    $groupPool = match ($goalMode) {
+                        'strength' => $this->applyStrengthPriorityPool($groupPool, $usedMachineIdsInPlan),
+                        'cut' => $this->applyCutPriorityPool($groupPool),
+                        default => $groupPool,
+                    };
+                }
+
                 $groupPools[$targetGroup] = $groupPool;
                 $pickedByGroup[$targetGroup] = [];
 
                 if (empty($groupPool)) {
-                    // Brak maszyn w bazie (np. Łydki/Przedramiona przed dodaniem lub wykluczenie) -> zapamiętujemy deficyt
                     $unfilledDeficit += $targetCount;
                     continue;
                 }
 
                 $slots = self::SLOT_DEFINITIONS[$targetGroup] ?? [];
 
-                // Jeśli Barki są po Klatce i przód barku dostał >= 2 bodźce, przesuwamy przód na koniec kolejki slotów
                 if ($targetGroup === 'Barki' && ($secondaryHitsInSession['Barki - przód'] ?? 0) >= 2 && count($slots) > 1) {
                     $frontSlot = array_shift($slots);
                     $slots[] = $frontSlot;
@@ -261,7 +276,6 @@ class WorkoutPlanGeneratorService
 
                 $usedPrimariesInGroup = [];
 
-                // Krok A: Dobieramy maszyny do zdefiniowanych slotów
                 foreach ($slots as $slot) {
                     if (count($pickedByGroup[$targetGroup]) >= $targetCount) {
                         break;
@@ -290,7 +304,6 @@ class WorkoutPlanGeneratorService
                     }
                 }
 
-                // Krok B: Fallback w ramach tej samej grupy (gdy któryś slot był pusty)
                 if (count($pickedByGroup[$targetGroup]) < $targetCount) {
                     $fallbackCandidates = $this->sortCandidatesByVariety(
                         $groupPool,
@@ -325,7 +338,6 @@ class WorkoutPlanGeneratorService
                 }
             }
 
-            // --- PASS 2: Dopełnienie deficytu (gdy zabrakło maszyn dla którejś grupy, np. Łydki / Przedramiona) ---
             if ($unfilledDeficit > 0) {
                 $extraAddedPerGroup = [];
 
@@ -336,7 +348,6 @@ class WorkoutPlanGeneratorService
                     if (empty($groupPools[$targetGroup])) {
                         continue;
                     }
-                    // Maksymalnie +1 dodatkowe ćwiczenie na grupę, żeby nie przeładować jednej partii
                     if (($extraAddedPerGroup[$targetGroup] ?? 0) >= 1) {
                         continue;
                     }
@@ -376,7 +387,6 @@ class WorkoutPlanGeneratorService
                 }
             }
 
-            // --- SKŁADANIE SESJI: wewnątrz każdej partii zawsze najpierw compound, potem isolation ---
             $dailyExercises = [];
             foreach ($pickedByGroup as $groupMachines) {
                 usort($groupMachines, function (Machine $a, Machine $b) {
@@ -390,7 +400,6 @@ class WorkoutPlanGeneratorService
                 }
             }
 
-            // Zapis ćwiczeń w bazie (bezpieczny sufit 7 ćwiczeń na sesję)
             $exerciseCount = 0;
             foreach ($dailyExercises as $machine) {
                 if ($exerciseCount >= 7) {
@@ -403,12 +412,21 @@ class WorkoutPlanGeneratorService
                 $exercise->setDayNumber($sessionNum);
 
                 $isCompound = ($machine->getMechanicType() === 'compound');
+                $isPriorityExercise = !empty(array_intersect(
+                    $this->getMuscleNames($machine->getPrimaryMuscles()),
+                    $priorityMuscleNames
+                ));
 
                 if ($userGoal) {
                     $minReps = $isCompound ? $userGoal->getBaseCompoundRepsMin() : $userGoal->getBaseIsolationRepsMin();
                     $maxReps = $isCompound ? $userGoal->getBaseCompoundRepsMax() : $userGoal->getBaseIsolationRepsMax();
 
-                    $exercise->setSets($isCompound ? 4 : 3);
+                    $sets = $isCompound ? 4 : 3;
+                    if ($isPriorityExercise && $goalMode === 'hypertrophy') {
+                        $sets = min(5, $sets + 1);
+                    }
+
+                    $exercise->setSets($sets);
                     $exercise->setReps($minReps . '-' . $maxReps);
                 } else {
                     $exercise->setSets($isCompound ? 4 : 3);
@@ -423,6 +441,60 @@ class WorkoutPlanGeneratorService
         $this->entityManager->flush();
 
         return $plan;
+    }
+
+    private function resolveGoalMode(string $goalName): string
+    {
+        $lower = mb_strtolower($goalName);
+        if (str_contains($lower, 'sił') || str_contains($lower, 'sil')) {
+            return 'strength';
+        }
+        if (str_contains($lower, 'redukc') || str_contains($lower, 'rzeźb') || str_contains($lower, 'rzez')) {
+            return 'cut';
+        }
+
+        return 'hypertrophy';
+    }
+
+    /**
+     * Cel SIŁA: preferuje inne maszyny/warianty ruchowe niż użyte w poprzednim cyklu.
+     * @param Machine[] $pool
+     * @param int[] $usedMachineIdsInPlan
+     * @return Machine[]
+     */
+    private function applyStrengthPriorityPool(array $pool, array $usedMachineIdsInPlan): array
+    {
+        usort($pool, function (Machine $a, Machine $b) use ($usedMachineIdsInPlan) {
+            $aUsed = in_array($a->getId(), $usedMachineIdsInPlan, true) ? 1 : 0;
+            $bUsed = in_array($b->getId(), $usedMachineIdsInPlan, true) ? 1 : 0;
+            return $aUsed <=> $bUsed;
+        });
+
+        return $pool;
+    }
+
+    /**
+     * Cel MASA: zwiększa liczbę slotów dla partii priorytetowej o +1.
+     */
+    private function applyHypertrophyPriorityCount(int $baseCount): int
+    {
+        return min(5, $baseCount + 1);
+    }
+
+    /**
+     * Cel RZEŹBA / REDUKCJA: preferuje ćwiczenia izolowane i dobrze kontrolowane bez dokładania nadmiaru serii.
+     * @param Machine[] $pool
+     * @return Machine[]
+     */
+    private function applyCutPriorityPool(array $pool): array
+    {
+        usort($pool, function (Machine $a, Machine $b) {
+            $aIso = $a->getMechanicType() === 'isolation' ? 0 : 1;
+            $bIso = $b->getMechanicType() === 'isolation' ? 0 : 1;
+            return $aIso <=> $bIso;
+        });
+
+        return $pool;
     }
 
     private function getBlueprint(int $daysPerWeek, bool $isFemale): array
@@ -461,25 +533,24 @@ class WorkoutPlanGeneratorService
             if ($isFemale) {
                 return [
                     ['Nogi' => 3, 'Pośladki' => 1, 'Łydki' => 1, 'Brzuch' => 1],
-                    ['Plecy' => 3, 'Barki' => 2, 'Biceps' => 2], // Biceps -> 1 po synergii z plecami
+                    ['Plecy' => 3, 'Barki' => 2, 'Biceps' => 2],
                     ['Nogi' => 3, 'Pośladki' => 2, 'Łydki' => 1],
-                    ['Klatka piersiowa' => 3, 'Triceps' => 2, 'Brzuch' => 2], // Triceps -> 1 po synergii z klatką
+                    ['Klatka piersiowa' => 3, 'Triceps' => 2, 'Brzuch' => 2],
                 ];
             }
 
             return [
-                ['Klatka piersiowa' => 4, 'Biceps' => 2],               // Antagoniści: 6 ćw.
-                ['Plecy' => 4, 'Triceps' => 2],                         // Antagoniści: 6 ćw.
-                ['Nogi' => 4, 'Pośladki' => 1, 'Łydki' => 1],           // Dzień nóg: 6 ćw. (dziś Łydki przejmuje Nogi -> 5+1)
-                ['Barki' => 3, 'Brzuch' => 2, 'Przedramiona' => 1],     // 5–6 ćw. (Przedramiona włączą się automatycznie po dodaniu)
+                ['Klatka piersiowa' => 4, 'Biceps' => 2],
+                ['Plecy' => 4, 'Triceps' => 2],
+                ['Nogi' => 4, 'Pośladki' => 1, 'Łydki' => 1],
+                ['Barki' => 3, 'Brzuch' => 2, 'Przedramiona' => 1],
             ];
         }
 
-        // 5+ dni: Push / Pull / Legs
         return [
-            ['Klatka piersiowa' => 3, 'Barki (Push)' => 2, 'Triceps' => 2], // Triceps -> 1 po synergii = 6 ćw.
-            ['Plecy' => 3, 'Barki (Pull)' => 1, 'Biceps' => 3],             // Biceps -> 2 po synergii = 6 ćw.
-            ['Nogi' => 3, 'Pośladki' => 1, 'Łydki' => 1, 'Brzuch' => 1],    // 6 ćw.
+            ['Klatka piersiowa' => 3, 'Barki (Push)' => 2, 'Triceps' => 2],
+            ['Plecy' => 3, 'Barki (Pull)' => 1, 'Biceps' => 3],
+            ['Nogi' => 3, 'Pośladki' => 1, 'Łydki' => 1, 'Brzuch' => 1],
         ];
     }
 
@@ -554,12 +625,6 @@ class WorkoutPlanGeneratorService
         return true;
     }
 
-    /**
-     * Kolejność preferencji:
-     * 1) Inny akton niż już wybrany w tej grupie (np. długa vs boczna głowa tricepsa, środek vs góra klatki)
-     * 2) Inny wzorzec ruchu niż już użyty dzisiaj (np. vertical_pull vs horizontal_pull)
-     * 3) Maszyna jeszcze nieużyta w innym dniu tygodnia (rotacja między dniami w FBW/Upper-Lower)
-     */
     private function sortCandidatesByVariety(
         array $candidates,
         array $usedInPlan,

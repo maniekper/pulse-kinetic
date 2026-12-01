@@ -1,0 +1,316 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Podsumowanie cyklu - {{ plan.name }}{% endblock %}
+
+{% block body %}
+    <div class="kinetic-bg-container">
+        <div class="kinetic-bg-gradient"></div>
+
+        <div class="max-w-7xl mx-auto relative z-10 space-y-8">
+            {# Nagłówek strony #}
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/10 pb-6">
+                <div>
+                    <div class="kinetic-section-title-wrap mb-2">
+                        <h1 class="font-headline font-black text-2xl md:text-4xl uppercase tracking-tight text-white">
+                            Podsumowanie cyklu
+                        </h1>
+                    </div>
+                    <p class="font-headline text-sm text-white/80">
+                        Plan: <span class="font-bold text-white">{{ plan.name }}</span>
+                        <span class="mx-2 text-white/30">|</span>
+                        Cel: <span class="font-bold uppercase tracking-wider" style="color: var(--theme-main);">{{ goalName }}</span>
+                    </p>
+                </div>
+
+                <a
+                    href="{{ path('app_generator_start') }}"
+                    class="inline-flex items-center justify-center px-4 py-2.5 bg-[#1a1a1a] hover:bg-[#242424] border border-white/15 text-white font-headline font-bold text-xs uppercase tracking-widest transition-colors"
+                >
+                    Nowy plan bez zmian
+                </a>
+            </div>
+
+            {# PUNKT 1: Cieniowanie partii na mapie SVG + wykres trendu obok #}
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                <div class="lg:col-span-6 kinetic-panel flex flex-col">
+                    <div class="kinetic-section-title-wrap mb-4">
+                        <h2 class="kinetic-section-title">1. Progres partii mięśniowych w cyklu</h2>
+                    </div>
+
+                    {# Legenda #}
+                    <div class="flex flex-wrap gap-2 mb-4 text-[11px] font-headline font-bold uppercase tracking-wider">
+                        <span class="px-2.5 py-1 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                            Wyraźny progres
+                        </span>
+                        <span class="px-2.5 py-1 rounded bg-sky-500/15 text-sky-400 border border-sky-500/30">
+                            Umiarkowany progres
+                        </span>
+                        <span class="px-2.5 py-1 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                            Stagnacja / brak progresu
+                        </span>
+                        <span class="px-2.5 py-1 rounded bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                            Spadek bodźca
+                        </span>
+                    </div>
+
+                    {# Mapa anatomiczna SVG #}
+                    <div
+                        id="cycleAnatomyMap"
+                        class="flex items-center justify-center bg-[#0e0e0e] border border-white/5 rounded p-4 mb-5 min-h-[260px]"
+                    >
+                        {% include 'partials/_anatomy_svg.html.twig' ignore missing %}
+                    </div>
+
+                    {# Siatka partii #}
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[340px] overflow-y-auto pr-1">
+                        {% for m in muscles %}
+                            {% set cardStyle = m.shadeLevel == 'strong'
+                            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                            : (m.shadeLevel == 'moderate'
+                                ? 'border-sky-500/40 bg-sky-500/10 text-sky-300'
+                                : (m.shadeLevel == 'stagnant'
+                                    ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                                    : (m.shadeLevel == 'low'
+                                        ? 'border-rose-500/40 bg-rose-500/10 text-rose-300'
+                                        : 'border-white/10 bg-[#1a1a1a]/60 text-white/50'))) %}
+
+                            <div
+                                data-muscle-slug="{{ m.slug }}"
+                                class="px-3 py-2 rounded border {{ cardStyle }} flex items-center justify-between gap-2 cursor-pointer hover:brightness-125 transition"
+                            >
+                                <span class="font-headline font-semibold text-xs truncate">{{ m.name }}</span>
+                                <span class="font-headline font-black text-xs shrink-0">
+                                    {% if m.setsCount > 0 %}
+                                        {{ m.progressPct >= 0 ? '+' : '' }}{{ m.progressPct }}%
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="lg:col-span-6 kinetic-panel flex flex-col">
+                    <div class="flex items-center justify-between gap-3 mb-4">
+                        <div class="kinetic-section-title-wrap">
+                            <h2 id="chartSectionTitle" class="kinetic-section-title">
+                                Wykres trendu (maks. ciężar i tonaż)
+                            </h2>
+                        </div>
+
+                        <button
+                            type="button"
+                            id="resetChartToGlobalBtn"
+                            class="hidden px-3 py-1.5 bg-[#1f1f1f] hover:bg-[#2a2a2a] border border-white/15 text-white font-headline font-bold text-[11px] uppercase tracking-wider transition-colors"
+                        >
+                            Cały cykl
+                        </button>
+                    </div>
+
+                    <div class="flex-1 bg-[#0e0e0e] border border-white/5 rounded p-4 min-h-[320px] relative">
+                        <canvas id="cycleTrendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            {# PUNKT 2: Wybór przez użytkownika partii do poprawy #}
+            <div class="kinetic-panel">
+                <div class="kinetic-section-title-wrap mb-2">
+                    <h2 class="kinetic-section-title">2. Czy chcesz poprawić któreś partie w kolejnym cyklu?</h2>
+                </div>
+                <p class="text-xs text-[#9ca3af] mb-5">
+                    Zaznacz partie, na których chcesz mocniej popracować. Generator dopasuje reakcję do celu:
+                    <strong class="text-white">{{ goalName }}</strong>.
+                </p>
+
+                <form action="{{ path('app_cycle_review_apply', {id: plan.id}) }}" method="POST">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
+                        {% for m in muscles %}
+                            {% set checked = m.id in suggestedPriorityIds %}
+                            <label
+                                for="prio_{{ m.id }}"
+                                class="group flex items-start gap-3 p-3 rounded bg-[#1a1a1a] hover:bg-[#222222] border border-white/10 has-[:checked]:border-[var(--theme-main)] has-[:checked]:bg-[var(--theme-main)]/10 cursor-pointer transition-colors"
+                            >
+                                <span class="relative mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">
+                                    <input
+                                        type="checkbox"
+                                        name="priority_muscles[]"
+                                        value="{{ m.id }}"
+                                        id="prio_{{ m.id }}"
+                                        {% if checked %}checked{% endif %}
+                                        class="peer sr-only"
+                                    >
+                                    <span class="flex h-4 w-4 items-center justify-center rounded-sm border border-white/30 bg-[#0e0e0e] text-transparent transition-all peer-checked:border-[var(--theme-main)] peer-checked:bg-[var(--theme-main)] peer-checked:text-black">
+                                        <svg class="h-3 w-3 stroke-[3]" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                                        </svg>
+                                    </span>
+                                </span>
+                                <span class="flex-1 min-w-0">
+                                    <span class="block font-headline font-bold text-xs text-white truncate">
+                                        {{ m.name }}
+                                    </span>
+                                    <span class="block text-[11px] text-[#9ca3af] mt-0.5">
+                                        {{ m.shadeLabel }}
+                                    </span>
+                                </span>
+                            </label>
+                        {% endfor %}
+                    </div>
+
+                    <div class="flex justify-end pt-4 border-t border-white/10">
+                        <button
+                            type="submit"
+                            class="px-6 py-3 font-headline font-black text-xs uppercase tracking-widest text-black transition hover:brightness-110 cursor-pointer"
+                            style="background-color: var(--theme-main);"
+                        >
+                            Zastosuj wybór i przejdź do generatora
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+document.addEventListener('DOMContentLoaded', function () {
+    const musclesData = {{ muscles|json_encode|raw }};
+    const globalData = {
+        labels: {{ chart.labels|json_encode|raw }},
+        maxWeights: {{ chart.maxWeights|json_encode|raw }},
+        volumes: {{ chart.volumes|json_encode|raw }}
+    };
+
+    const mapContainer = document.getElementById('cycleAnatomyMap');
+    const titleEl = document.getElementById('chartSectionTitle');
+    const resetBtn = document.getElementById('resetChartToGlobalBtn');
+    const ctx = document.getElementById('cycleTrendChart');
+    let trendChart = null;
+
+    function clearSelectedMuscle() {
+        document.querySelectorAll('#cycleAnatomyMap .muscle-progress-selected').forEach((el) => {
+            el.classList.remove('muscle-progress-selected');
+        });
+    }
+
+    function renderGlobalChart() {
+        if (!ctx || typeof Chart === 'undefined') return;
+        if (trendChart) trendChart.destroy();
+
+        if (titleEl) titleEl.textContent = 'Wykres trendu (maks. ciężar i tonaż)';
+        if (resetBtn) resetBtn.classList.add('hidden');
+        clearSelectedMuscle();
+
+        trendChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: globalData.labels,
+                datasets: [
+                    {
+                        label: 'Maks. ciężar (kg)',
+                        data: globalData.maxWeights,
+                        borderColor: '#ff7351',
+                        backgroundColor: 'rgba(255, 115, 81, 0.15)',
+                        tension: 0.3,
+                        yAxisID: 'y'
+                    },
+                    {
+                        label: 'Tonaż sesji (kg)',
+                        data: globalData.volumes,
+                        borderColor: '#4dabf7',
+                        backgroundColor: 'rgba(77, 171, 247, 0.12)',
+                        tension: 0.3,
+                        yAxisID: 'y1'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { type: 'linear', position: 'left', ticks: { color: '#ccc' }, grid: { color: 'rgba(255,255,255,0.06)' } },
+                    y1: { type: 'linear', position: 'right', grid: { drawOnChartArea: false }, ticks: { color: '#ccc' } },
+                    x: { ticks: { color: '#ccc' }, grid: { color: 'rgba(255,255,255,0.06)' } }
+                },
+                plugins: {
+                    legend: { labels: { color: '#fff' } }
+                }
+            }
+        });
+    }
+
+    function selectMuscle(muscle) {
+        if (!ctx || typeof Chart === 'undefined' || !muscle) return;
+        if (trendChart) trendChart.destroy();
+
+        if (titleEl) titleEl.textContent = 'Partia: ' + muscle.name;
+        if (resetBtn) resetBtn.classList.remove('hidden');
+        clearSelectedMuscle();
+
+        if (muscle.slug) {
+            document.querySelectorAll('#cycleAnatomyMap .' + CSS.escape('muscle-' + muscle.slug)).forEach((el) => {
+                el.classList.add('muscle-progress-selected');
+            });
+        }
+
+        const labels = (muscle.chartLabels && muscle.chartLabels.length) ? muscle.chartLabels : globalData.labels;
+        const values = (muscle.chartValues && muscle.chartValues.length) ? muscle.chartValues : globalData.maxWeights;
+
+        trendChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Szacowane 1RM (kg) – ' + muscle.name,
+                        data: values,
+                        borderColor: '#22c55e',
+                        backgroundColor: 'rgba(34, 197, 94, 0.15)',
+                        tension: 0.3
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { ticks: { color: '#ccc' }, grid: { color: 'rgba(255,255,255,0.06)' } },
+                    x: { ticks: { color: '#ccc' }, grid: { color: 'rgba(255,255,255,0.06)' } }
+                },
+                plugins: {
+                    legend: { labels: { color: '#fff' } }
+                }
+            }
+        });
+    }
+
+    if (mapContainer) {
+        musclesData.forEach((muscle) => {
+            if (!muscle.slug) return;
+            const selector = '.' + CSS.escape('muscle-' + muscle.slug);
+            mapContainer.querySelectorAll(selector).forEach((el) => {
+                el.classList.add('muscle-progress-' + muscle.shadeLevel);
+                el.setAttribute('title', `${muscle.name}: ${muscle.shadeLabel}`);
+                el.addEventListener('click', () => selectMuscle(muscle));
+            });
+        });
+    }
+
+    document.querySelectorAll('[data-muscle-slug]').forEach((card) => {
+        const slug = card.getAttribute('data-muscle-slug');
+        const found = musclesData.find((item) => item.slug === slug);
+        if (found) {
+            card.addEventListener('click', () => selectMuscle(found));
+        }
+    });
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', renderGlobalChart);
+    }
+
+    renderGlobalChart();
+});
+</script>
+{% endblock %}

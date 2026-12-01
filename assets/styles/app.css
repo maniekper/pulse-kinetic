@@ -147,7 +147,8 @@
     stroke-width: 1px;
     transition:
         fill 0.3s ease,
-        stroke 0.3s ease;
+        stroke 0.3s ease,
+        filter 0.3s ease;
 }
 
 .muscle-active-primary {
@@ -159,6 +160,50 @@
 .muscle-active-secondary {
     fill: var(--theme-shadow) !important;
     stroke: var(--theme-main) !important;
+}
+
+/* --- CIENIOWANIE PROGRESU PARTII NA MAPIE SVG (PRZEGLĄD CYKLU) --- */
+#cycleAnatomyMap .muscle-group {
+    cursor: pointer;
+}
+
+#cycleAnatomyMap .muscle-group:hover {
+    filter: brightness(1.2);
+}
+
+.muscle-group.muscle-progress-strong {
+    fill: #22c55e !important;
+    stroke: #4ade80 !important;
+    filter: drop-shadow(0 0 6px rgba(34, 197, 94, 0.45));
+}
+
+.muscle-group.muscle-progress-moderate {
+    fill: #38bdf8 !important;
+    stroke: #7dd3fc !important;
+    filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.35));
+}
+
+.muscle-group.muscle-progress-stagnant {
+    fill: #f59e0b !important;
+    stroke: #fbbf24 !important;
+    filter: drop-shadow(0 0 5px rgba(245, 158, 11, 0.45));
+}
+
+.muscle-group.muscle-progress-low {
+    fill: #ef4444 !important;
+    stroke: #f87171 !important;
+    filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.45));
+}
+
+.muscle-group.muscle-progress-none {
+    fill: #3f3f46 !important;
+    stroke: #27272a !important;
+}
+
+.muscle-group.muscle-progress-selected {
+    stroke: #ffffff !important;
+    stroke-width: 1.75px !important;
+    filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.7));
 }
 
 #layer-base path {
