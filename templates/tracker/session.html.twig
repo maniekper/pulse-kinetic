@@ -236,18 +236,47 @@
                         <div class="flex flex-col gap-6">
                             <div class="flex flex-col gap-6 items-start">
                                 <div class="flex-1 flex flex-col w-full">
-                                    
-                                    <!-- NAGŁÓWEK Z PRZYCISKIEM POMINIĘCIA -->
-                                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 border-b border-outline-variant/20 pb-4">
+
+                                    <!-- NAGŁÓWEK + GÓRNY PASEK NAWIGACJI (TYLKO NIEUKOŃCZONE ĆWICZENIA) -->
+                                    <div class="flex flex-col gap-4 mb-6 border-b border-outline-variant/20 pb-4">
                                         <h2 class="font-headline text-3xl md:text-4xl font-black uppercase leading-none tracking-tighter italic m-0">
                                             <span class="ex-number text-primary-container">{{ loop.index > 9 ? loop.index : '0' ~ loop.index }}</span>. {{ machineName }}
                                         </h2>
-                                        <button type="button" onclick="skipOccupiedMachine()" class="shrink-0 bg-[#131313] border border-outline-variant/30 text-[#767575] hover:text-primary-container hover:border-primary-container/50 px-4 py-2 font-headline font-bold text-[10px] uppercase tracking-widest flex items-center gap-2 transition-all cursor-pointer shadow-lg">
-                                            <span class="material-symbols-outlined text-sm">skip_next</span>
-                                            NASTĘPNE ĆWICZENIE
-                                        </button>
+
+                                        <div class="grid grid-cols-2 sm:grid-cols-3 items-center gap-2 w-full">
+                                            <!-- LICZNIK POZOSTAŁYCH (ŚRODEK NA GÓRZE NA MOBILE, ŚRODEK W LINII NA DESKTOPIE) -->
+                                            <div class="col-span-2 sm:col-span-1 sm:order-2 flex justify-center">
+                                                <span class="current-ex-label w-full sm:w-auto bg-[#131313] border border-outline-variant/20 px-3.5 py-2 font-headline font-bold text-outline text-[10px] tracking-widest uppercase text-center">
+                                                    ĆWICZENIE -- Z --
+                                                </span>
+                                            </div>
+
+                                            <!-- POPRZEDNIE (LEWA STRONA) -->
+                                            <div class="col-span-1 sm:order-1 flex justify-start">
+                                                <button
+                                                    type="button"
+                                                    onclick="navigateUnfinishedExercise(-1)"
+                                                    class="prev-ex-btn w-full sm:w-auto justify-center bg-[#131313] border border-outline-variant/30 text-[#767575] hover:text-primary-container hover:border-primary-container/50 px-3.5 py-2 font-headline font-bold text-[10px] uppercase tracking-widest flex items-center gap-1.5 transition-all cursor-pointer shadow-lg"
+                                                >
+                                                    <span class="material-symbols-outlined text-sm">arrow_back</span>
+                                                    POPRZEDNIE
+                                                </button>
+                                            </div>
+
+                                            <!-- NASTĘPNE (PRAWA STRONA) -->
+                                            <div class="col-span-1 sm:order-3 flex justify-end">
+                                                <button
+                                                    type="button"
+                                                    onclick="navigateUnfinishedExercise(1)"
+                                                    class="next-ex-btn w-full sm:w-auto justify-center bg-[#131313] border border-outline-variant/30 text-[#767575] hover:text-primary-container hover:border-primary-container/50 px-3.5 py-2 font-headline font-bold text-[10px] uppercase tracking-widest flex items-center gap-1.5 transition-all cursor-pointer shadow-lg"
+                                                >
+                                                    NASTĘPNE
+                                                    <span class="material-symbols-outlined text-sm">arrow_forward</span>
+                                                </button>
+                                            </div>
+                                        </div>
                                     </div>
-                                
+
                                     <!-- Zdjęcia Maszyny -->
                                     <div class="w-full flex flex-col gap-4 shrink-0 mb-8 max-w-4xl mx-auto">
                                         <div class="grid grid-cols-2 gap-6">
@@ -263,7 +292,7 @@
                                             </div>
                                         </div>
                                     </div>
-                                
+
                                     <p class="text-on-surface-variant font-body text-sm max-w-2xl mb-8 leading-relaxed">
                                         {{ sets[0].machine.description }}
                                     </p>
@@ -308,11 +337,11 @@
 
                                     <!-- Serie -->
                                     {% for set in sets %}
-                                        <div id="set-row-{{ set.id }}" class="grid grid-cols-12 gap-2 md:gap-4 px-2 md:px-6 py-3 items-center set-row relative {% if set.isCompleted %}opacity-50 bg-surface-container-low{% else %}kinetic-stripe bg-surface-container-high{% endif %}" data-set-id="{{ set.id }}" data-target-reps="{{ set.reps }}">                                        
+                                        <div id="set-row-{{ set.id }}" class="grid grid-cols-12 gap-2 md:gap-4 px-2 md:px-6 py-3 items-center set-row relative {% if set.isCompleted %}opacity-50 bg-surface-container-low{% else %}kinetic-stripe bg-surface-container-high{% endif %}" data-set-id="{{ set.id }}" data-target-reps="{{ set.reps }}">
                                             <div class="col-span-2 font-headline font-bold text-xl md:text-2xl set-number {% if set.isCompleted %}text-on-surface{% else %}text-primary-container{% endif %}">
                                                 {{ set.setNumber > 9 ? set.setNumber : '0' ~ set.setNumber }}
                                             </div>
-                                        
+
                                             <!-- CIĘŻAR (KG / LBS -> ZAPIS W KG) -->
                                             <div class="col-span-4 px-1 md:px-2">
                                                 {% if set.isCompleted %}
@@ -332,7 +361,7 @@
                                                     </div>
                                                 {% endif %}
                                             </div>
-                                        
+
                                             <!-- POWTÓRZENIA -->
                                             <div class="col-span-4 px-1 md:px-2">
                                                 {% if set.isCompleted %}
@@ -345,7 +374,7 @@
                                                     </div>
                                                 {% endif %}
                                             </div>
-                                        
+
                                             <div class="col-span-2 text-right pe-2 set-action-container">
                                                 {% if set.isCompleted %}
                                                     <span class="material-symbols-outlined text-primary-container">check_circle</span>
@@ -369,7 +398,7 @@
                                     </div>
 
                                     <!-- MODUŁ CARDIO (ZWIJANY PASEK) -->
-                                    <details class="mt-8 mb-6 bg-surface-container border border-outline-variant/30 group">
+                                    <details class="mt-8 mb-2 bg-surface-container border border-outline-variant/30 group">
                                         <summary class="list-none cursor-pointer p-4 md:p-5 flex items-center justify-between hover:bg-white/5 transition-colors select-none">
                                             <div class="flex items-center gap-3">
                                                 <span class="material-symbols-outlined text-primary-container text-2xl">directions_run</span>
@@ -478,19 +507,6 @@
                                         </div>
                                     </details>
 
-                                    <!-- Nawigacja (zawsze widoczna) -->
-                                    <div class="flex justify-between items-center mt-6 pt-6 border-t border-outline-variant/20">
-                                        <button type="button" onclick="navigateExercise(-1)" class="prev-ex-btn text-outline hover:text-primary-container flex items-center gap-2 font-headline font-bold text-[10px] md:text-xs uppercase tracking-widest transition-colors">
-                                            <span class="material-symbols-outlined text-lg">arrow_back</span> POPRZEDNIE
-                                        </button>
-                                        <div class="font-headline font-bold text-outline text-[10px] tracking-widest uppercase text-center px-4 current-ex-label">
-                                            ĆWICZENIE -- Z --
-                                        </div>
-                                        <button type="button" onclick="navigateExercise(1)" class="next-ex-btn text-outline hover:text-primary-container flex items-center gap-2 font-headline font-bold text-[10px] md:text-xs uppercase tracking-widest transition-colors">
-                                            NASTĘPNE <span class="material-symbols-outlined text-lg">arrow_forward</span>
-                                        </button>
-                                    </div>
-
                                 </div>
                             </div>
                         </div>
@@ -527,7 +543,7 @@
 
     <!-- Sekcja skryptów JavaScript pozostaje bez zmian -->
     <input type="hidden" id="trackerFinishUrl" value="{{ path('app_tracker_finish', {'id': session.id}) }}">
-    
+
 {% endblock %}
 
 {% block javascripts %}

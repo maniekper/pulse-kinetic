@@ -32,9 +32,7 @@ async function requestScreenWakeLock() {
         wakeLockSentinel.addEventListener("release", () => {
             wakeLockSentinel = null;
         });
-    } catch (e) {
-        // Np. niski poziom baterii, brak gestu użytkownika po odświeżeniu lub brak wsparcia
-    }
+    } catch (e) {}
 }
 
 /**
@@ -466,8 +464,21 @@ window.expandMobileRestOverlay = function () {
 };
 
 /**
+ * Sprawdza, czy dane ćwiczenie posiada jeszcze nieukończone serie.
+ */
+function isBlockUnfinished(block) {
+    if (!block) return false;
+    const allSets = block.querySelectorAll(".set-row").length;
+    if (allSets === 0) return false;
+    const doneSets = block.querySelectorAll(
+        ".set-row.bg-surface-container-low",
+    ).length;
+    return doneSets < allSets;
+}
+
+/**
  * Ukrywa ekran powitalny (overlay), uruchamia główny zegar treningu,
- * blokuje orientację pionową i wygaszanie ekranu oraz wyświetla pierwsze ćwiczenie.
+ * blokuje orientację pionową i wygaszanie ekranu oraz wyświetla pierwsze nieukończone ćwiczenie.
  */
 window.startWorkoutSession = function () {
     lockPortraitOrientation();
@@ -487,23 +498,54 @@ window.startWorkoutSession = function () {
         timerRunning = true;
         startGlobalTimer();
     }
-    showExercise(0);
+
+    const blocks = Array.from(document.querySelectorAll(".exercise-block"));
+    const firstUnfinished = blocks.findIndex(isBlockUnfinished);
+    showExercise(firstUnfinished !== -1 ? firstUnfinished : 0);
 };
 
 /**
- * Przełącza aktywne ćwiczenie o wskazany kierunek (-1 poprzednie, +1 następne),
- * zachowując aktywną przerwę w zminimalizowanym pasku.
+ * Przełącza widok do poprzedniego (-1) lub następnego (+1) ćwiczenia,
+ * biorąc pod uwagę wyłącznie ćwiczenia z nieukończonymi seriami.
+ */
+window.navigateUnfinishedExercise = function (direction) {
+    const blocks = Array.from(document.querySelectorAll(".exercise-block"));
+    if (blocks.length === 0) return;
+
+    const step = direction < 0 ? -1 : 1;
+    let targetIndex = -1;
+
+    for (let offset = 1; offset < blocks.length; offset++) {
+        const candidateIdx = currentExIndex + step * offset;
+        if (candidateIdx < 0 || candidateIdx >= blocks.length) {
+            break;
+        }
+        if (isBlockUnfinished(blocks[candidateIdx])) {
+            targetIndex = candidateIdx;
+            break;
+        }
+    }
+
+    if (targetIndex === -1) {
+        window.showCustomAlert(
+            "Brak kolejnych nieukończonych ćwiczeń w tym kierunku.",
+        );
+        return;
+    }
+
+    if (restEndTimestamp > Date.now() || currentRestSeconds > 0) {
+        window.minimizeMobileRestOverlay();
+        syncRestFromClock();
+    }
+
+    showExercise(targetIndex);
+};
+
+/**
+ * Zachowane dla kompatybilności wstecznej — deleguje do navigateUnfinishedExercise.
  */
 window.navigateExercise = function (direction) {
-    const blocks = document.querySelectorAll(".exercise-block");
-    let newIndex = currentExIndex + direction;
-    if (newIndex >= 0 && newIndex < blocks.length) {
-        if (restEndTimestamp > Date.now() || currentRestSeconds > 0) {
-            window.minimizeMobileRestOverlay();
-            syncRestFromClock();
-        }
-        showExercise(newIndex);
-    }
+    window.navigateUnfinishedExercise(direction);
 };
 
 /**
@@ -579,11 +621,11 @@ function normalizeMuscleName(name) {
 }
 
 /**
- * Wyświetla ćwiczenie o podanym indeksie, aktualizuje nawigację, kolejkę treningową,
- * domyślny czas przerwy oraz podświetlenie mięśni głównych i pomocniczych na mapie.
+ * Wyświetla ćwiczenie o podanym indeksie, aktualizuje nawigację po nieukończonych ćwiczeniach,
+ * kolejkę treningową, domyślny czas przerwy oraz podświetlenie mięśni na mapie.
  */
 function showExercise(index) {
-    const blocks = document.querySelectorAll(".exercise-block");
+    const blocks = Array.from(document.querySelectorAll(".exercise-block"));
     if (index < 0 || index >= blocks.length) return;
     currentExIndex = index;
 
@@ -597,26 +639,35 @@ function showExercise(index) {
         maxRestSeconds = parseInt(activeBlockRestTime, 10) || 120;
     }
 
+    const unfinishedCount = blocks.filter(isBlockUnfinished).length;
+
     blocks.forEach((block, i) => {
         block.style.display = i === index ? "block" : "none";
 
         const prevBtn = block.querySelector(".prev-ex-btn");
         const nextBtn = block.querySelector(".next-ex-btn");
         const label = block.querySelector(".current-ex-label");
-        const skipBtn = block.querySelector(
-            'button[onclick*="skipOccupiedMachine"]',
-        );
 
-        if (prevBtn) prevBtn.style.visibility = i === 0 ? "hidden" : "visible";
+        const hasUnfinishedBefore = blocks.slice(0, i).some(isBlockUnfinished);
+        const hasUnfinishedAfter = blocks.slice(i + 1).some(isBlockUnfinished);
+
+        if (prevBtn)
+            prevBtn.style.visibility = hasUnfinishedBefore
+                ? "visible"
+                : "hidden";
         if (nextBtn)
-            nextBtn.style.visibility =
-                i === blocks.length - 1 ? "hidden" : "visible";
-        if (label) label.innerText = `ĆWICZENIE ${i + 1} Z ${blocks.length}`;
+            nextBtn.style.visibility = hasUnfinishedAfter
+                ? "visible"
+                : "hidden";
 
-        if (skipBtn) {
-            const isStarted =
-                block.querySelectorAll(".set-row.opacity-50").length > 0;
-            skipBtn.style.display = isStarted ? "none" : "flex";
+        if (label) {
+            const currentUnfinishedPos = blocks
+                .slice(0, i + 1)
+                .filter(isBlockUnfinished).length;
+            label.innerText =
+                unfinishedCount > 0
+                    ? `POZOSTAŁO: ${currentUnfinishedPos} Z ${unfinishedCount}`
+                    : `ĆWICZENIE ${i + 1} Z ${blocks.length}`;
         }
     });
 
@@ -624,6 +675,8 @@ function showExercise(index) {
     queueItems.forEach((item, i) => {
         const icon = item.querySelector(".queue-icon");
         const number = item.querySelector(".queue-number");
+        const isDone = blocks[i] ? !isBlockUnfinished(blocks[i]) : false;
+
         if (i === index) {
             item.classList.add(
                 "border-primary-container",
@@ -631,7 +684,7 @@ function showExercise(index) {
             );
             if (number) number.classList.add("text-primary-container");
             if (icon) {
-                icon.innerText = "fitness_center";
+                icon.innerText = isDone ? "check_circle" : "fitness_center";
                 icon.classList.add("text-primary-container");
             }
         } else {
@@ -641,8 +694,8 @@ function showExercise(index) {
             );
             if (number) number.classList.remove("text-primary-container");
             if (icon) {
-                icon.innerText = i < index ? "check_circle" : "hourglass_empty";
-                icon.classList.remove("text-primary-container");
+                icon.innerText = isDone ? "check_circle" : "hourglass_empty";
+                icon.classList.toggle("text-primary-container", isDone);
             }
         }
     });
@@ -1137,13 +1190,6 @@ window.saveSet = function (setId, btnElement) {
                         numberDiv.classList.remove("text-primary-container");
                         numberDiv.classList.add("text-on-surface");
                     }
-
-                    const skipBtn = row
-                        .closest(".exercise-block")
-                        .querySelector(
-                            'button[onclick*="skipOccupiedMachine"]',
-                        );
-                    if (skipBtn) skipBtn.style.display = "none";
                 }
 
                 syncSequentialSetLocks();
@@ -1268,6 +1314,7 @@ window.saveSet = function (setId, btnElement) {
                 completedSets++;
                 currentVolume += parseFloat(weight) * parseInt(reps);
                 updateStats();
+                showExercise(currentExIndex);
 
                 if (completedSets >= totalSets) {
                     setTimeout(() => {
@@ -1278,10 +1325,7 @@ window.saveSet = function (setId, btnElement) {
                     const blocks = document.querySelectorAll(".exercise-block");
                     const currentBlock = blocks[currentExIndex];
                     const isExerciseFinished =
-                        currentBlock &&
-                        currentBlock.querySelectorAll(".set-row").length ===
-                            currentBlock.querySelectorAll(".set-row.opacity-50")
-                                .length;
+                        currentBlock && !isBlockUnfinished(currentBlock);
 
                     isMobileRestMinimized = Boolean(isExerciseFinished);
 
@@ -1384,15 +1428,11 @@ window.submitWorkoutForm = function () {
  * Przełącza widok na kolejne ćwiczenie, które ma jeszcze nieukończone serie.
  */
 function goToNextIncompleteExercise() {
-    const blocks = document.querySelectorAll(".exercise-block");
+    const blocks = Array.from(document.querySelectorAll(".exercise-block"));
     let nextIndex = -1;
 
     for (let i = currentExIndex + 1; i < blocks.length; i++) {
-        const allSets = blocks[i].querySelectorAll(".set-row").length;
-        const doneSets = blocks[i].querySelectorAll(
-            ".set-row.opacity-50",
-        ).length;
-        if (doneSets < allSets) {
+        if (isBlockUnfinished(blocks[i])) {
             nextIndex = i;
             break;
         }
@@ -1400,11 +1440,7 @@ function goToNextIncompleteExercise() {
 
     if (nextIndex === -1) {
         for (let i = 0; i < currentExIndex; i++) {
-            const allSets = blocks[i].querySelectorAll(".set-row").length;
-            const doneSets = blocks[i].querySelectorAll(
-                ".set-row.opacity-50",
-            ).length;
-            if (doneSets < allSets) {
+            if (isBlockUnfinished(blocks[i])) {
                 nextIndex = i;
                 break;
             }
@@ -1541,5 +1577,3 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 });
-
-export {};
