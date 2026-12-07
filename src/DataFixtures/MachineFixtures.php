@@ -179,14 +179,13 @@ class MachineFixtures extends Fixture
                 'incrementStep' => 5.0
             ],
             [
-                'name' => 'Wyciskanie na maszynie siedząc Chest Press',
-                'description' => 'Usiądź stabilnie, dociskając plecy do oparcia maszyny. Chwyć uchwyty na szerokości barków na wysokości klatki piersiowej. Wypchnij ciężar płynnym ruchem przed siebie, aż do wyprostu ramion, po czym powolnym i kontrolowanym ruchem opuść ciężar z powrotem do pozycji wyjściowej.',
-                'tips' => 'Utrzymuj klatkę piersiową wypchniętą do przodu i łopatki ściągnięte podczas całego ruchu. Unikaj blokowania łokci w fazie końcowej, aby zachować ciągłe napięcie mięśni.',
+                'name' => 'Wyciskanie na maszynie typu Chest Press',
+                'description' => 'Wielostawowe ćwiczenie klatki piersiowej wykonywane w pozycji siedzącej z lekko odchylonym oparciem oraz torem ruchu prowadzącym dłonie do przodu i lekko do wewnątrz. Ruch rozpoczyna się z ugiętymi łokciami i klatką piersiową w pozycji rozciągnięcia, a kończy wypychaniem uchwytów po łuku zbieżnym do niemal pełnego wyprostu ramion i mocnego dopięcia mięśni piersiowych.',
+                'tips' => 'Nie odrywaj pleców ani barków od oparcia podczas końcowego dopięcia w pozycji zbieżnej, aby utrzymać stabilność obręczy barkowej i pełne napięcie mięśni piersiowych.',
                 'category' => 'Klatka piersiowa',
                 'mechanicType' => 'compound',
-                'movementPattern' => 'horizontal_push',
                 'primary' => 'Klatka piersiowa - środek',
-                'secondary' => ['Barki - przód', 'Triceps - głowa boczna'],
+                'secondary' => ['Klatka piersiowa - góra', 'Barki - przód', 'Triceps - głowa boczna', 'Triceps - głowa przyśrodkowa'],
                 'image_prefix' => 'chest_press_machine',
                 'incrementStep' => 5.0
             ],
@@ -311,15 +310,14 @@ class MachineFixtures extends Fixture
                 'incrementStep' => 5.0
             ],
             [
-                'name' => 'Prostowanie ramion na wyciągu (Triceps Pressdown)',
-                'description' => 'Stań przodem do wyciągu górnego, chwytając rączkę (np. uchwyt V) nachwytem. Oprzyj się stabilnie o poduszkę maszyny. Zablokuj łokcie blisko tułowia – ugnij je tak, aby przedramiona znalazły się nieco powyżej linii równoległej do podłogi. Z tej pozycji, używając wyłącznie siły tricepsów, wyprostuj ramiona w dół, aż rączka dotknie okolic ud. Powoli i w pełni kontrolowanie wróć do pozycji wyjściowej.',
-                'tips' => 'To ćwiczenie izolowane – ruch musi odbywać się wyłącznie w stawie łokciowym. Upewnij się, że łokcie nie uciekają na boki ani nie wędrują do przodu i do tyłu podczas wykonywania powtórzenia.',
+                'name' => 'Ściąganie linki wyciągu górnego w dół (Rope Triceps Pressdown)',
+                'description' => 'Stań przodem do wyciągu górnego ze stopami rozstawionymi na szerokość barków, lekko pochyl tułów w przód z zachowaniem neutralnej krzywizny kręgosłupa, napnij mięśnie brzucha i chwyć linkę wyciągu chwytem neutralnym z łokciami utrzymywanymi blisko boków tułowia. Rozpocznij z ugiętymi łokciami oraz końcówkami linki na wysokości klatki piersiowej, a następnie wyprostuj ramiona w dół wzdłuż tułowia, lekko rozsuwając końcówki linki na zewnątrz w dolnej fazie ruchu aż do pełnego napięcia tricepsów bez wysuwania łokci do przodu lub bujania tułowiem, po czym powoli wróć do pozycji wyjściowej.',
+                'tips' => 'Utrzymuj stałe położenie łokci blisko boków ciała przez cały zakres ruchu i unikaj pochylania się całym ciałem nad linkę oraz szarpania ciężarem.',
                 'category' => 'Ramiona',
                 'mechanicType' => 'isolation',
-                'movementPattern' => 'isolation',
                 'primary' => 'Triceps - głowa boczna',
-                'secondary' => ['Triceps - głowa przyśrodkowa', 'Przedramiona - prostowniki (tył)'],
-                'image_prefix' => 'triceps_pressdown',
+                'secondary' => ['Triceps - głowa przyśrodkowa', 'Triceps - głowa długa', 'Barki - przód', 'Prosty brzucha'],
+                'image_prefix' => 'triceps_pressdown_rope',
                 'incrementStep' => 5.0
             ],
             [
@@ -335,16 +333,15 @@ class MachineFixtures extends Fixture
                 'incrementStep' => 2.5
             ],
             [
-                'name' => 'Wyciskanie na maszynie w siadzie (Vertical Bench Press)',
-                'description' => 'Usiądź wygodnie na siedzisku maszyny, opierając plecy i głowę o oparcie. Stopy ustaw płasko na podłożu. Chwyć za rączki na wysokości klatki piersiowej. Kontrolowanym, dynamicznym ruchem wypchnij uchwyty do przodu, prostując ramiona (unikaj blokowania łokci). Następnie powolnym ruchem wróć do pozycji wyjściowej, aż poczujesz lekkie rozciąganie w klatce piersiowej.',
-                'tips' => 'Przez cały czas trwania ruchu trzymaj łopatki ściągnięte, a plecy dociśnięte do oparcia. Unikaj wysuwania barków do przodu w końcowej fazie ruchu.',
+                'name' => 'Wyciskanie pionowe na maszynie (odpowiednik ławki poziomej)',
+                'description' => 'Wielostawowe ćwiczenie klatki piersiowej wykonywane w pozycji siedzącej z pionowym oparciem oraz stałym, poziomym torem ruchu zbliżonym do wyciskania na ławce płaskiej. Ruch startuje z ugiętymi łokciami i dłońmi na poziomych uchwytach na wysokości klatki piersiowej, a kończy pełnym wypchnięciem ramion w przód z zachowaniem stabilnej pozycji tułowia.',
+                'tips' => 'Trzymaj łopatki ściągnięte i dociśnięte do pionowego oparcia, aby pełne napięcie pozostało na klatce piersiowej zamiast przechodzić na przednie aktony barków.',
                 'category' => 'Klatka piersiowa',
                 'mechanicType' => 'compound',
-                'movementPattern' => 'horizontal_push',
                 'primary' => 'Klatka piersiowa - środek',
-                'secondary' => ['Barki - przód', 'Triceps - głowa boczna'],
+                'secondary' => ['Barki - przód', 'Triceps - głowa boczna', 'Triceps - głowa przyśrodkowa'],
                 'image_prefix' => 'vertical_bench_press',
-                'incrementStep' => 2.5
+                'incrementStep' => 5.0
             ],
             [
                 'name' => 'Ściąganie drążka wyciągu pionowego (Lat Pulldown)',
@@ -491,15 +488,14 @@ class MachineFixtures extends Fixture
                 'incrementStep' => 1.0
             ],
             [
-                'name' => 'Wyciskanie hantli zza głowy oburącz',
-                'description' => 'Ćwiczenie izolowane angażujące głowę długą mięśnia trójgłowego ramienia. Z pozycji wyjściowej z hantlem trzymanym oburącz za wewnętrzny talerz i uniesionym nad głową, przedramiona są powoli opuszczane za głowę do pełnego rozciągnięcia tricepsa, po czym następuje kontrolowany wyprost w stawach łokciowych.',
-                'tips' => 'Utrzymuj łokcie stabilnie, blisko głowy i unikaj ich nadmiernego rozchodzenia się na boki, aby zmaksymalizować pracę tricepsa.',
-                'category' => 'Ramiona',
+                'name' => 'Wyciskanie hantla zza głowy oburącz siedząc',
+                'description' => 'Ćwiczenie izolowane na mięsień trójgłowy ramienia wykonywane w pozycji siedzącej z hantlem trzymanym oburącz pod krążkiem. W fazie początkowej hantel opuszczany jest za głowę przy zgięciu w stawach łokciowych i silnym rozciągnięciu głowy długiej tricepsa, a w fazie końcowej następuje wyprost ramion w górę.',
+                'tips' => 'Utrzymuj łokcie skierowane w miarę możliwości do przodu i w górę, unikając ich nadmiernego rozchodzenia się na boki oraz przeprostu odcinka lędźwiowego kręgosłupa.',
+                'category' => 'Triceps',
                 'mechanicType' => 'isolation',
-                'movementPattern' => 'isolation',
                 'primary' => 'Triceps - głowa długa',
-                'secondary' => ['Barki - przód', 'Przedramiona - prostowniki (tył)'],
-                'image_prefix' => 'wyciskanie_hantli_zza_glowy_oburacz',
+                'secondary' => ['Triceps - głowa boczna', 'Triceps - głowa przyśrodkowa', 'Barki - przód'],
+                'image_prefix' => 'wyciskanie_hantli_zza_glowy_oburacz_siedzac',
                 'incrementStep' => 2.0
             ],
 
