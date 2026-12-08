@@ -17,6 +17,7 @@ class AppFixtures extends Fixture
 
     public function load(ObjectManager $manager): void
     {
+        return;
         $goalRepo = $manager->getRepository(Goal::class);
         $userRepo = $manager->getRepository(User::class);
         $muscleRepo = $manager->getRepository(Muscle::class);

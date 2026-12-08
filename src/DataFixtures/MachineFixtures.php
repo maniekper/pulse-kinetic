@@ -746,6 +746,18 @@ class MachineFixtures extends Fixture
                 'secondary' => ['Czworogłowy uda', 'Najszerszy grzbietu', 'Barki - przód'],
                 'image_prefix' => 'elliptical'
             ],
+            [
+                'name' => 'Wiosłowanie na ergometrze / wioślarzu (Rowing Machine)',
+                'description' => 'Usiądź na siedzisku wioślarza ze stopami ustabilizowanymi w podnóżkach, napiętym korpusem i neutralnym kręgosłupem, chwytając drążek nachwytem. Rozpocznij w fazie chwytu (catch) z ugiętymi kolanami, lekkim pochyleniem tułowia w przód w zawiasie biodrowym oraz wyprostowanymi ramionami trzymającymi drążek, a następnie wykonaj dynamiczny wyprost nóg, lekki odchyl tułowia w biodrach i przyciągnij drążek w stronę dolnej części klatki piersiowej/nadbrzusza ze ściągniętymi łopatkami i łokciami prowadzonymi w tył, po czym płynnie wróć do pozycji wyjściowej.',
+                'tips' => 'Rozpoczynaj napęd od wyprostu nóg, utrzymuj neutralny kręgosłup i napięty korpus przez cały ruch oraz prowadź drążek po równej linii bez zaokrąglania pleców.',
+                'category' => 'Cardio',
+                'mechanicType' => 'cardio',
+                'movementPattern' => 'other',
+                'primary' => 'Najszerszy grzbietu',
+                'secondary' => ['Czworogłowy uda', 'Pośladki', 'Tył uda (Kulszowo-goleniowe)', 'Górna część pleców', 'Barki - tył', 'Biceps', 'Prosty brzucha'],
+                'image_prefix' => 'rowing_machine',
+
+            ]
         ];
 
         // --- PĘTLA GENERUJĄCA MASZYNY ---
