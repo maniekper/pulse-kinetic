@@ -16,8 +16,8 @@ class HistoryFixtures extends Fixture implements DependentFixtureInterface
 {
     public function load(ObjectManager $manager): void
     {
-        return; 
-        
+        return;
+
         // 1. Pobieramy użytkownika "Dzik"
         $user = $manager->getRepository(User::class)->findOneBy(['email' => 'test@pulsekinetic.com']);
 
@@ -33,23 +33,23 @@ class HistoryFixtures extends Fixture implements DependentFixtureInterface
             $plan = new WorkoutPlan();
             $plan->setName('Protokół Siłowy (Auto-Gen)');
             $plan->setUser($user);
-            
+
             // Pobieramy 4 losowe maszyny/wolne ciężary z bazy
             $machines = $manager->getRepository(Machine::class)->findAll();
-            
+
             for ($i = 0; $i < 4; $i++) {
                 if (!isset($machines[$i])) continue;
-                
+
                 $exercise = new WorkoutExercise();
                 $exercise->setMachine($machines[$i]);
                 $exercise->setDayNumber(1);
                 $exercise->setSets(4);
                 $exercise->setReps('8-12');
-                
+
                 $plan->addWorkoutExercise($exercise);
                 $manager->persist($exercise);
             }
-            
+
             $manager->persist($plan);
             $manager->flush();
             echo "Wygenerowano automatyczny plan treningowy!\n";
@@ -61,12 +61,12 @@ class HistoryFixtures extends Fixture implements DependentFixtureInterface
         foreach ($daysAgo as $days) {
             $session = new WorkoutSession();
             $session->setUser($user);
-        
-            
+
+
             $createdAt = (new \DateTimeImmutable())->modify("-{$days} days");
-                        $createdAt = (new \DateTime())->modify("-{$days} days");
+            $createdAt = (new \DateTime())->modify("-{$days} days");
             $endedAt = $createdAt->modify('+75 minutes');
-            
+
             $session->setStartedAt($createdAt);
             $session->setEndedAt($endedAt);
 
@@ -75,7 +75,7 @@ class HistoryFixtures extends Fixture implements DependentFixtureInterface
             // Generujemy wykonane serie dla każdego ćwiczenia
             foreach ($plan->getWorkoutExercises() as $workoutExercise) {
                 $setsCount = rand(3, 4);
-                
+
                 for ($i = 1; $i <= $setsCount; $i++) {
                     $set = new WorkoutSet();
                     $set->setWorkoutSession($session);
@@ -83,17 +83,17 @@ class HistoryFixtures extends Fixture implements DependentFixtureInterface
                     // Bazując na poprzednim błędzie, ustawiamy bezpośrednio maszynę:
                     $set->setMachine($workoutExercise->getMachine());
                     $set->setSetNumber($i);
-                    
+
                     $reps = rand(8, 12);
                     $weight = rand(60, 140);
-                    
+
                     $set->setReps($reps);
                     $set->setWeight($weight);
                     $set->setIsCompleted(true);
                     $set->setLoggedAt($createdAt);
-                    
+
                     $totalTonnage += ($reps * $weight);
-                    
+
                     $manager->persist($set);
                 }
             }
