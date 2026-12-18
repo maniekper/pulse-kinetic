@@ -129,7 +129,12 @@
             </div>
         </div>
 
-        <main class="pt-24 pb-64 lg:pb-36 px-4 md:px-8 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {% set userWeight = app.user.weight is defined and app.user.weight ? app.user.weight : '' %}
+
+        <main
+            class="pt-24 pb-64 lg:pb-36 px-4 md:px-8 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6"
+            data-user-weight="{{ userWeight }}"
+        >
             <!-- Header Section -->
             <div class="lg:col-span-12 mb-4">
                 <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -219,6 +224,18 @@
                     %}
                     {% set effectiveStep = hasCustomStep ? userSteps[machineKey] : defaultStep %}
 
+                    {% set rawLoadType = sets[0].machine.loadType|default('standard') %}
+                    {% set isAbBench = ('ab bench' in machineHaystack) or ('skłony tułowia' in machineHaystack) or ('brzuszk' in machineHaystack) %}
+                    {% set loadType = (rawLoadType == 'standard' and isAbBench) ? 'bodyweight' : rawLoadType %}
+
+                    {% set loadTitle = {
+                        'assisted': 'Asysta na stosie (odciążenie)',
+                        'bodyweight': 'Masa ciała / obciążenie dodatkowe',
+                        'dumbbell_pair': 'Para hantli',
+                        'unilateral': 'Ćwiczenie jednostronne',
+                        'standard': 'Ciężar całkowity'
+                    }[loadType] ?? 'Ciężar całkowity' %}
+
                     <!-- BLOK ĆWICZENIA -->
                     <section
                         class="bg-surface-container p-6 relative exercise-block"
@@ -227,6 +244,7 @@
                         data-has-custom-step="{{ hasCustomStep ? '1' : '0' }}"
                         data-equipment-type="{{ equipmentType }}"
                         data-dumbbell-system="{{ dumbbellSystem }}"
+                        data-load-type="{{ loadType }}"
                         data-unit="kg"
                         data-primary-muscles="{{ primaryMuscleNames|join(',') }}"
                         data-secondary-muscles="{{ secondaryMuscleNames|join(',') }}"
@@ -308,6 +326,44 @@
                                         </div>
                                     {% endif %}
 
+                                    <!-- Instrukcja wpisywania ciężaru -->
+                                    <div class="mb-2 flex flex-col gap-1.5 text-xs text-outline bg-[#131313] border border-outline-variant/20 px-3.5 py-2.5">
+                                        <div class="flex items-center gap-2">
+                                            <span class="material-symbols-outlined text-primary-container text-base">info</span>
+                                            <span class="font-headline uppercase tracking-wider text-[10px]">
+                                                Tryb ciężaru: <strong class="text-on-surface">{{ loadTitle }}</strong>
+                                            </span>
+                                        </div>
+
+                                        {% if loadType == 'assisted' %}
+                                            <div class="pl-6 text-[11px] text-on-surface-variant leading-snug">
+                                                Wpisz <strong class="text-on-surface">wartość asysty ze stosu</strong> (np. 25 kg — im mniej, tym trudniej).
+                                                {% if userWeight %}
+                                                    Twoja waga: <strong class="text-primary-container">{{ userWeight }} kg</strong>
+                                                    • Realnie ciągniesz: <strong class="text-primary-container" id="assisted-preview-{{ sets[0].machine.id }}">—</strong>
+                                                {% else %}
+                                                    <span class="text-error-container font-bold">Brak masy ciała w profilu</span> — uzupełnij wagę, aby poprawnie liczyć odciążenie.
+                                                {% endif %}
+                                            </div>
+                                        {% elseif loadType == 'bodyweight' %}
+                                            <div class="pl-6 text-[11px] text-on-surface-variant leading-snug">
+                                                Wpisz <strong class="text-on-surface">obciążenie dodatkowe</strong> (np. talerz na klatkę). Dla samych brzuszków/skłonów na ławce wpisz <strong class="text-primary-container">0</strong>.
+                                            </div>
+                                        {% elseif loadType == 'dumbbell_pair' %}
+                                            <div class="pl-6 text-[11px] text-on-surface-variant leading-snug">
+                                                Wpisz wagę <strong class="text-on-surface">1 hantla</strong> — do objętości treningowej liczymy parę (x2).
+                                            </div>
+                                        {% elseif loadType == 'unilateral' %}
+                                            <div class="pl-6 text-[11px] text-on-surface-variant leading-snug">
+                                                Wpisz ciężar na <strong class="text-on-surface">1 stronę</strong> — do objętości liczymy obie strony.
+                                            </div>
+                                        {% else %}
+                                            <div class="pl-6 text-[11px] text-on-surface-variant leading-snug">
+                                                Wpisz <strong class="text-on-surface">łączny ciężar</strong> na maszynie lub sztandze.
+                                            </div>
+                                        {% endif %}
+                                    </div>
+
                                     <!-- Nagłówki tabeli -->
                                     <div class="grid grid-cols-12 gap-2 md:gap-4 px-2 md:px-6 py-4 border-b border-outline-variant/20 items-center">
                                         <div class="col-span-2 font-headline text-[10px] font-bold text-outline tracking-tighter uppercase">Set</div>
@@ -352,10 +408,12 @@
                                                         <input
                                                             type="number"
                                                             step="any"
+                                                            min="0"
+                                                            placeholder="{{ loadType == 'bodyweight' ? '0' : '' }}"
                                                             id="weight-{{ set.id }}"
                                                             data-weight-kg="{{ set.weight > 0 ? set.weight : '' }}"
                                                             class="weight-input w-full bg-transparent border-none text-center font-headline font-black text-xl focus:ring-0 text-on-surface p-0 m-0"
-                                                            value="{{ set.weight > 0 ? set.weight : '' }}"
+                                                            value="{{ set.weight > 0 ? set.weight : (loadType == 'bodyweight' ? '0' : '') }}"
                                                         >
                                                         <button type="button" onclick="adjustWeightValue('weight-{{ set.id }}', 1)" class="w-8 md:w-10 bg-surface-container-highest text-outline hover:text-primary-container hover:bg-[#1a1a1a] transition-colors font-bold text-xl flex items-center justify-center shrink-0 cursor-pointer">+</button>
                                                     </div>
@@ -549,4 +607,77 @@
 {% block javascripts %}
     {{ parent() }}
     {{ encore_entry_script_tags('tracker') }}
+    <script>
+        (function () {
+            const mainEl = document.querySelector("main[data-user-weight]");
+            const userWeight = mainEl
+                ? parseFloat(mainEl.dataset.userWeight || "")
+                : NaN;
+
+            function updateAssistedPreviews() {
+                document
+                    .querySelectorAll('.exercise-block[data-load-type="assisted"]')
+                    .forEach((block) => {
+                        const machineId = block.dataset.machineId;
+                        const previewEl = document.getElementById(
+                            `assisted-preview-${machineId}`,
+                        );
+                        if (!previewEl || Number.isNaN(userWeight) || userWeight <= 0) {
+                            return;
+                        }
+
+                        const activeInput = block.querySelector(".weight-input");
+                        if (!activeInput || activeInput.value === "") {
+                            previewEl.textContent = `${userWeight} kg`;
+                            previewEl.classList.remove("text-error-container");
+                            return;
+                        }
+
+                        const entered = parseFloat(activeInput.value);
+                        if (Number.isNaN(entered)) {
+                            previewEl.textContent = "—";
+                            return;
+                        }
+
+                        const unit = block.dataset.unit === "lbs" ? "lbs" : "kg";
+                        const weightInKg =
+                            unit === "lbs" ? entered * 0.45359237 : entered;
+
+                        if (weightInKg >= userWeight) {
+                            previewEl.textContent = "za duża asysta";
+                            previewEl.classList.add("text-error-container");
+                        } else {
+                            const effectiveKg = Math.max(0, userWeight - weightInKg);
+                            const displayVal =
+                                unit === "lbs"
+                                    ? (effectiveKg / 0.45359237).toFixed(1)
+                                    : effectiveKg.toFixed(1);
+                            previewEl.textContent = `${displayVal.replace(/\.0$/, "")} ${unit}`;
+                            previewEl.classList.remove("text-error-container");
+                        }
+                    });
+            }
+
+            document.addEventListener("DOMContentLoaded", updateAssistedPreviews);
+            document.addEventListener("input", (e) => {
+                if (
+                    e.target &&
+                    e.target.classList &&
+                    e.target.classList.contains("weight-input")
+                ) {
+                    updateAssistedPreviews();
+                }
+            });
+            document.addEventListener("click", (e) => {
+                if (
+                    e.target &&
+                    e.target.closest(
+                        '.exercise-block[data-load-type="assisted"] button',
+                    )
+                ) {
+                    setTimeout(updateAssistedPreviews, 0);
+                }
+            });
+        })();
+    </script>
 {% endblock %}

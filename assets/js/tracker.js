@@ -17,6 +17,53 @@ const KG_TO_LBS = 2.2046226218;
 const LBS_TO_KG = 0.45359237;
 
 /**
+ * Zwraca masę ciała użytkownika (w KG) z atrybutu data-user-weight na <main>,
+ * lub null, jeśli nie jest ustawiona.
+ */
+function getUserBodyWeightKg() {
+    const mainEl = document.querySelector("main[data-user-weight]");
+    if (!mainEl) return null;
+    const raw = parseFloat(
+        String(mainEl.getAttribute("data-user-weight") || "").replace(",", "."),
+    );
+    return Number.isFinite(raw) && raw > 0 ? raw : null;
+}
+
+/**
+ * Zwraca tryb obciążenia dla danego bloku ćwiczenia.
+ */
+function getBlockLoadType(block) {
+    if (!block) return "standard";
+    return block.getAttribute("data-load-type") || "standard";
+}
+
+/**
+ * Przelicza ciężar wpisany (w KG) na ciężar efektywny do tonażu / objętości.
+ */
+function calculateEffectiveWeightKg(
+    loadType,
+    weightKg,
+    userBodyWeightKg = null,
+) {
+    const safeWeight = Number.isFinite(weightKg) ? Math.max(0, weightKg) : 0;
+
+    switch (loadType) {
+        case "assisted":
+            if (!userBodyWeightKg || userBodyWeightKg <= 0) {
+                return 0;
+            }
+            return Math.max(0, userBodyWeightKg - safeWeight);
+        case "bodyweight":
+            return safeWeight > 0 ? safeWeight : 0;
+        case "dumbbell_pair":
+        case "unilateral":
+            return safeWeight * 2;
+        default:
+            return safeWeight;
+    }
+}
+
+/**
  * Prosi przeglądarkę o utrzymanie włączonego ekranu podczas aktywnego treningu.
  */
 async function requestScreenWakeLock() {
@@ -69,7 +116,8 @@ function formatLbsDisplay(lbsVal, step = 1) {
  * Formatuje ciężar podany w KG zgodnie z aktualną jednostką bloku ('kg' lub 'lbs').
  */
 function formatWeightForUnit(weightKg, unit) {
-    if (!Number.isFinite(weightKg) || weightKg <= 0) return "";
+    if (!Number.isFinite(weightKg) || weightKg < 0) return "";
+    if (weightKg === 0) return "0";
     if (unit === "lbs") {
         return formatLbsDisplay(weightKg * KG_TO_LBS, 1);
     }
@@ -289,14 +337,14 @@ window.setExerciseUnit = function (btnEl, targetUnit) {
 
     block.querySelectorAll(".weight-input").forEach((input) => {
         const storedKg = parseFloat(input.getAttribute("data-weight-kg") || "");
-        if (Number.isFinite(storedKg) && storedKg > 0) {
+        if (Number.isFinite(storedKg) && storedKg >= 0 && input.value !== "") {
             input.value = formatWeightForUnit(storedKg, targetUnit);
         }
     });
 
     block.querySelectorAll(".completed-weight-display").forEach((el) => {
         const storedKg = parseFloat(el.getAttribute("data-weight-kg") || "");
-        if (Number.isFinite(storedKg) && storedKg > 0) {
+        if (Number.isFinite(storedKg) && storedKg >= 0) {
             el.innerText = formatWeightForUnit(storedKg, targetUnit);
         }
     });
@@ -409,9 +457,6 @@ function detectAndSyncIncrementStep(block) {
     }).catch(() => {});
 }
 
-/**
- * Ukrywa boks analizy serii widoczny na mobilnym ekranie przerwy.
- */
 function hideMobileCoachBox() {
     const mobileCoachBox = document.getElementById("mobileCoachBox");
     if (mobileCoachBox) {
@@ -419,10 +464,6 @@ function hideMobileCoachBox() {
     }
 }
 
-/**
- * Minimalizuje pełnoekranową nakładkę przerwy na urządzeniach mobilnych do kompaktowego
- * górnego paska, aby użytkownik mógł przeglądać kolejne lub bieżące ćwiczenie.
- */
 window.minimizeMobileRestOverlay = function () {
     isMobileRestMinimized = true;
     const mobileOverlay = document.getElementById("mobileRestOverlay");
@@ -441,10 +482,6 @@ window.minimizeMobileRestOverlay = function () {
     }
 };
 
-/**
- * Ponownie rozwija pełnoekranowy widok przerwy na urządzeniu mobilnym,
- * jeśli odliczanie przerwy nadal trwa.
- */
 window.expandMobileRestOverlay = function () {
     isMobileRestMinimized = false;
     const mobileOverlay = document.getElementById("mobileRestOverlay");
@@ -463,9 +500,6 @@ window.expandMobileRestOverlay = function () {
     }
 };
 
-/**
- * Sprawdza, czy dane ćwiczenie posiada jeszcze nieukończone serie.
- */
 function isBlockUnfinished(block) {
     if (!block) return false;
     const allSets = block.querySelectorAll(".set-row").length;
@@ -476,10 +510,6 @@ function isBlockUnfinished(block) {
     return doneSets < allSets;
 }
 
-/**
- * Ukrywa ekran powitalny (overlay), uruchamia główny zegar treningu,
- * blokuje orientację pionową i wygaszanie ekranu oraz wyświetla pierwsze nieukończone ćwiczenie.
- */
 window.startWorkoutSession = function () {
     lockPortraitOrientation();
     requestScreenWakeLock();
@@ -504,10 +534,6 @@ window.startWorkoutSession = function () {
     showExercise(firstUnfinished !== -1 ? firstUnfinished : 0);
 };
 
-/**
- * Przełącza widok do poprzedniego (-1) lub następnego (+1) ćwiczenia,
- * biorąc pod uwagę wyłącznie ćwiczenia z nieukończonymi seriami.
- */
 window.navigateUnfinishedExercise = function (direction) {
     const blocks = Array.from(document.querySelectorAll(".exercise-block"));
     if (blocks.length === 0) return;
@@ -541,17 +567,10 @@ window.navigateUnfinishedExercise = function (direction) {
     showExercise(targetIndex);
 };
 
-/**
- * Zachowane dla kompatybilności wstecznej — deleguje do navigateUnfinishedExercise.
- */
 window.navigateExercise = function (direction) {
     window.navigateUnfinishedExercise(direction);
 };
 
-/**
- * Przechodzi do najbliższego niezaczętego ćwiczenia, jeśli bieżące ćwiczenie
- * nie ma jeszcze żadnych ukończonych serii.
- */
 window.skipOccupiedMachine = function () {
     const blocks = document.querySelectorAll(".exercise-block");
     const currentBlock = blocks[currentExIndex];
@@ -599,9 +618,6 @@ window.skipOccupiedMachine = function () {
     }
 };
 
-/**
- * Normalizuje nazwę mięśnia do postaci klasy CSS używanej na mapie anatomicznej.
- */
 function normalizeMuscleName(name) {
     if (!name) return "";
 
@@ -620,10 +636,6 @@ function normalizeMuscleName(name) {
     return aliases[normalized] ?? normalized;
 }
 
-/**
- * Wyświetla ćwiczenie o podanym indeksie, aktualizuje nawigację po nieukończonych ćwiczeniach,
- * kolejkę treningową, domyślny czas przerwy oraz podświetlenie mięśni na mapie.
- */
 function showExercise(index) {
     const blocks = Array.from(document.querySelectorAll(".exercise-block"));
     if (index < 0 || index >= blocks.length) return;
@@ -750,9 +762,6 @@ function showExercise(index) {
     updateExerciseRemainingTime();
 }
 
-/**
- * Zwiększa lub zmniejsza wartość w polu numerycznym (np. powtórzenia) o podaną deltę.
- */
 window.adjustValue = function (inputId, delta) {
     const input = document.getElementById(inputId);
     if (!input || input.disabled) return;
@@ -767,11 +776,8 @@ let totalSets = 0;
 let completedSets = 0;
 let currentVolume = 0;
 
-/**
- * Przelicza początkowe statystyki treningu (łączną liczbę serii, ukończone serie
- * oraz dotychczasowy tonaż) na podstawie stanu wierszy po załadowaniu strony.
- */
 function recalculateInitialStats() {
+    const userBodyWeightKg = getUserBodyWeightKg();
     totalSets = document.querySelectorAll(".set-row").length;
     completedSets = document.querySelectorAll(
         ".set-row.bg-surface-container-low",
@@ -781,6 +787,8 @@ function recalculateInitialStats() {
     document
         .querySelectorAll(".set-row.bg-surface-container-low")
         .forEach((row) => {
+            const block = row.closest(".exercise-block");
+            const loadType = getBlockLoadType(block);
             const weightEl =
                 row.querySelector(".completed-weight-display") ||
                 row.querySelector("div:nth-child(2)");
@@ -790,9 +798,14 @@ function recalculateInitialStats() {
                     weightEl.getAttribute("data-weight-kg") ||
                         weightEl.innerText,
                 );
-                const r = parseInt(repsDiv.innerText);
+                const r = parseInt(repsDiv.innerText, 10);
                 if (!isNaN(w) && !isNaN(r)) {
-                    currentVolume += w * r;
+                    const effectiveWeight = calculateEffectiveWeightKg(
+                        loadType,
+                        w,
+                        userBodyWeightKg,
+                    );
+                    currentVolume += effectiveWeight * r;
                 }
             }
         });
@@ -801,10 +814,6 @@ function recalculateInitialStats() {
     if (elTotal) elTotal.innerText = totalSets;
 }
 
-/**
- * Odświeża liczniki ukończonych serii, tonażu, pasek postępu, wizualne aktywowanie serii
- * oraz pozostały czas do końca treningu.
- */
 function updateStats() {
     let elCompleted = document.getElementById("setsCompletedCounter");
     let elVolume = document.getElementById("totalVolumeCounter");
@@ -822,9 +831,6 @@ function updateStats() {
     updateExerciseRemainingTime();
 }
 
-/**
- * Synchronizuje główny licznik sesji na podstawie znacznika czasu startu treningu.
- */
 function syncGlobalTimerFromClock() {
     if (!workoutStartTimestamp) return;
     const workoutSeconds = Math.max(
@@ -843,9 +849,6 @@ function syncGlobalTimerFromClock() {
     if (t2) t2.innerText = formattedStr;
 }
 
-/**
- * Uruchamia główny zegar czasu trwania sesji treningowej oparty o Date.now().
- */
 function startGlobalTimer() {
     if (!workoutStartTimestamp) {
         workoutStartTimestamp = Date.now();
@@ -855,9 +858,6 @@ function startGlobalTimer() {
     globalTimerInterval = setInterval(syncGlobalTimerFromClock, 500);
 }
 
-/**
- * Zatrzymuje odliczanie przerwy i przywraca przycisk ręcznego startu przerwy.
- */
 function showStartRestButton() {
     clearInterval(restInterval);
     restEndTimestamp = 0;
@@ -867,9 +867,6 @@ function showStartRestButton() {
     if (startRestBtn) startRestBtn.classList.remove("hidden");
 }
 
-/**
- * Ręcznie uruchamia zegar przerwy z czasem przypisanym do aktywnego ćwiczenia.
- */
 window.initiateRest = function () {
     let timerView = document.getElementById("timerView");
     let startRestBtn = document.getElementById("startRestBtn");
@@ -885,10 +882,6 @@ window.initiateRest = function () {
     startRestTimer(timeToSet);
 };
 
-/**
- * Synchronizuje stan i wyświetlanie stopera przerwy z realnym zegarem (Date.now()),
- * dzięki czemu minimalizacja lub uśpienie karty nie zatrzymuje odliczania.
- */
 function syncRestFromClock() {
     if (!restEndTimestamp) return;
 
@@ -928,10 +921,6 @@ function syncRestFromClock() {
     }
 }
 
-/**
- * Uruchamia odliczanie przerwy o zadanej liczbie sekund na bazie znacznika czasu końca
- * i zarządza widocznością pełnoekranowego widoku przerwy oraz mini-paska na telefonie.
- */
 function startRestTimer(duration) {
     clearInterval(restInterval);
     const safeDuration = Math.max(1, Math.round(duration));
@@ -968,10 +957,6 @@ function startRestTimer(duration) {
     restInterval = setInterval(syncRestFromClock, 250);
 }
 
-/**
- * Aktualizuje tekstowe liczniki oraz okręgi SVG odliczające czas przerwy
- * na desktopie, pełnym ekranie mobilnym oraz mini-pasku mobilnym.
- */
 function updateRestDisplay() {
     const display = document.getElementById("restTimerDisplay");
     const mobileDisplay = document.getElementById("mobileRestTimerDisplay");
@@ -999,9 +984,6 @@ function updateRestDisplay() {
             mobileCircumference * (1 - fraction);
 }
 
-/**
- * Dodaje określoną liczbę sekund do aktualnej przerwy lub uruchamia przerwę od nowa.
- */
 window.addRestTime = function (seconds) {
     const startBtn = document.getElementById("startRestBtn");
     const isRestHidden = startBtn && !startBtn.classList.contains("hidden");
@@ -1024,9 +1006,6 @@ window.addRestTime = function (seconds) {
     startRestTimer(newTotal);
 };
 
-/**
- * Kończy i pomija bieżącą przerwę, zamykając widoki przerwy na urządzeniach mobilnych.
- */
 window.skipRestTime = function () {
     const mobileOverlay = document.getElementById("mobileRestOverlay");
     const miniBar = document.getElementById("mobileRestMiniBar");
@@ -1057,10 +1036,6 @@ window.skipRestTime = function () {
     showStartRestButton();
 };
 
-/**
- * Blokuje wszystkie kolejne nieukończone serie w każdym ćwiczeniu,
- * pozostawiając aktywną tylko pierwszą nieukończoną serię.
- */
 function syncSequentialSetLocks() {
     document.querySelectorAll(".exercise-block").forEach((block) => {
         const rows = Array.from(block.querySelectorAll(".set-row"));
@@ -1087,9 +1062,6 @@ function syncSequentialSetLocks() {
     });
 }
 
-/**
- * Aktualizuje podświetlenie aktywnej serii w każdym ćwiczeniu oraz wywołuje synchronizację blokad.
- */
 function updateActiveStateVisuals() {
     let rows = document.querySelectorAll(".set-row");
     let foundActive = false;
@@ -1111,10 +1083,6 @@ function updateActiveStateVisuals() {
     syncSequentialSetLocks();
 }
 
-/**
- * Waliduje i zapisuje ukończoną serię na serwerze, aktualizuje wiersz serii,
- * wyświetla analizę trenera i sugerowany ciężar w kolejnej serii oraz uruchamia przerwę.
- */
 window.saveSet = function (setId, btnElement) {
     const weightInput = document.getElementById("weight-" + setId);
     const repsInput = document.getElementById("reps-" + setId);
@@ -1122,20 +1090,50 @@ window.saveSet = function (setId, btnElement) {
     if (!weightInput || !repsInput) return;
 
     const block = weightInput.closest(".exercise-block");
+    const loadType = getBlockLoadType(block);
+    const userBodyWeightKg = getUserBodyWeightKg();
+
     if (block) {
         detectAndSyncIncrementStep(block);
     }
 
+    const rawWeightStr = String(weightInput.value || "")
+        .replace(",", ".")
+        .trim();
+    const repsNum = parseInt(String(repsInput.value || "").trim(), 10);
     const weight = getWeightInKg(weightInput);
     const reps = repsInput.value;
 
     const row = document.getElementById("set-row-" + setId);
     const targetReps = row
-        ? parseInt(row.getAttribute("data-target-reps"))
+        ? parseInt(row.getAttribute("data-target-reps"), 10)
         : 10;
 
-    if (!weight || weight <= 0 || !reps) {
-        window.showCustomAlert("Wprowadź ciężar i ilość powtórzeń.");
+    const isWeightInvalid =
+        rawWeightStr === "" ||
+        !Number.isFinite(weight) ||
+        weight < 0 ||
+        (loadType !== "bodyweight" && weight <= 0);
+
+    const isRepsInvalid = !Number.isFinite(repsNum) || repsNum <= 0;
+
+    if (isWeightInvalid || isRepsInvalid) {
+        window.showCustomAlert(
+            loadType === "bodyweight"
+                ? "Wprowadź ilość powtórzeń (ciężar dodatkowy może wynosić 0 kg)."
+                : "Wprowadź ciężar i ilość powtórzeń.",
+        );
+        return;
+    }
+
+    if (
+        loadType === "assisted" &&
+        userBodyWeightKg &&
+        weight >= userBodyWeightKg
+    ) {
+        window.showCustomAlert(
+            `Asysta (${formatWeightDisplay(weight)} kg) nie może być równa lub większa niż Twoja masa ciała (${formatWeightDisplay(userBodyWeightKg)} kg).`,
+        );
         return;
     }
 
@@ -1312,7 +1310,12 @@ window.saveSet = function (setId, btnElement) {
                 }
 
                 completedSets++;
-                currentVolume += parseFloat(weight) * parseInt(reps);
+                const effectiveWeight = calculateEffectiveWeightKg(
+                    loadType,
+                    parseFloat(weight),
+                    userBodyWeightKg,
+                );
+                currentVolume += effectiveWeight * repsNum;
                 updateStats();
                 showExercise(currentExIndex);
 
@@ -1359,9 +1362,6 @@ window.saveSet = function (setId, btnElement) {
         });
 };
 
-/**
- * Wyświetla modal ostrzegawczy / walidacji z podaną treścią.
- */
 window.showCustomAlert = function (message) {
     const msgEl = document.getElementById("customAlertMessage");
     const modal = document.getElementById("customAlertModal");
@@ -1372,9 +1372,6 @@ window.showCustomAlert = function (message) {
     }
 };
 
-/**
- * Zamyka modal ostrzegawczy / walidacji.
- */
 window.closeCustomAlert = function () {
     const modal = document.getElementById("customAlertModal");
     if (modal) {
@@ -1383,9 +1380,6 @@ window.closeCustomAlert = function () {
     }
 };
 
-/**
- * Otwiera modal potwierdzenia zakończenia treningu.
- */
 window.finishWorkout = function () {
     const modal = document.getElementById("customConfirmModal");
     if (modal) {
@@ -1394,9 +1388,6 @@ window.finishWorkout = function () {
     }
 };
 
-/**
- * Zamyka modal potwierdzenia zakończenia treningu.
- */
 window.closeCustomConfirm = function () {
     const modal = document.getElementById("customConfirmModal");
     if (modal) {
@@ -1405,9 +1396,6 @@ window.closeCustomConfirm = function () {
     }
 };
 
-/**
- * Wysyła formularz POST kończący sesję treningową i zapisujący podsumowanie.
- */
 window.submitWorkoutForm = function () {
     isIntentionalExit = true;
     releaseScreenWakeLock();
@@ -1424,9 +1412,6 @@ window.submitWorkoutForm = function () {
     form.submit();
 };
 
-/**
- * Przełącza widok na kolejne ćwiczenie, które ma jeszcze nieukończone serie.
- */
 function goToNextIncompleteExercise() {
     const blocks = Array.from(document.querySelectorAll(".exercise-block"));
     let nextIndex = -1;
@@ -1457,9 +1442,6 @@ function goToNextIncompleteExercise() {
     }
 }
 
-/**
- * Inicjalizuje statystyki, blokady serii, synchronizację zegarów oraz Wake Lock po załadowaniu DOM.
- */
 document.addEventListener("DOMContentLoaded", () => {
     lockPortraitOrientation();
 
@@ -1519,7 +1501,10 @@ document.addEventListener("DOMContentLoaded", () => {
             const block = input.closest(".exercise-block");
             const unit = block ? block.getAttribute("data-unit") || "kg" : "kg";
             const kg = getWeightInKg(input);
-            input.setAttribute("data-weight-kg", kg > 0 ? String(kg) : "");
+            input.setAttribute(
+                "data-weight-kg",
+                Number.isFinite(kg) && kg >= 0 ? String(kg) : "",
+            );
             if (unit === "lbs" && kg > 0) {
                 input.value = formatWeightForUnit(kg, "lbs");
             }
