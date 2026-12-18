@@ -879,6 +879,18 @@ class MachineFixtures extends Fixture
                 'image_prefix' => 'seated_leg_curl',
                 'incrementStep' => 5.0,
             ],
+            [
+                'name' => 'Prostowanie ramion nad głową z liną na wyciągu (Overhead Cable Tricep Extension)',
+                'description' => 'Stań z napiętym korpusem i neutralnym kręgosłupem, trzymając końce liny wyciągu. Rozpocznij ze zgiętymi łokciami i rozciągniętą głową długą tricepsa, a następnie wyprostuj ramiona w górę do pełnego napięcia bez przeprostu lędźwiowego, po czym kontrolowanie wróć do pozycji wyjściowej.',
+                'tips' => 'Utrzymuj żebra schowane i stabilne barki, unikając rozchodzenia łokci na boki.',
+                'category' => 'Ramiona',
+                'mechanicType' => 'isolation',
+                'movementPattern' => 'isolation',
+                'primary' => 'Triceps - głowa długa',
+                'secondary' => ['Triceps - głowa boczna', 'Triceps - głowa przyśrodkowa', 'Prosty brzucha'],
+                'image_prefix' => 'overhead_cable_tricep_extension',
+                'incrementStep' => 2.5,
+            ],
 
             // --- MASZYNY CARDIO ---
             [
