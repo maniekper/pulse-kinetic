@@ -130,10 +130,16 @@
         </div>
 
         {% set userWeight = app.user.weight is defined and app.user.weight ? app.user.weight : '' %}
+        {% set dbUpdatedAtMs = session.updatedAt is defined and session.updatedAt ? (session.updatedAt.timestamp * 1000) : 0 %}
 
         <main
+            id="workout-session-app"
             class="pt-24 pb-64 lg:pb-36 px-4 md:px-8 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6"
             data-user-weight="{{ userWeight }}"
+            data-session-id="{{ session.id }}"
+            data-db-updated-at="{{ dbUpdatedAtMs }}"
+            data-csrf-token="{{ csrf_token('workout_session_sync') }}"
+            data-sync-url="{{ path('api_workout_session_sync') }}"
         >
             <!-- Header Section -->
             <div class="lg:col-span-12 mb-4">
@@ -607,6 +613,7 @@
 {% block javascripts %}
     {{ parent() }}
     {{ encore_entry_script_tags('tracker') }}
+    {{ encore_entry_script_tags('workout_session_guard') }}
     <script>
         (function () {
             const mainEl = document.querySelector("main[data-user-weight]");

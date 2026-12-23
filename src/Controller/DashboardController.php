@@ -5,20 +5,35 @@ namespace App\Controller;
 use App\Entity\WorkoutPlan;
 use App\Entity\WorkoutSession;
 use App\Entity\WorkoutSet;
+use App\Repository\MachineRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Annotation\Route;
-use App\Repository\MachineRepository;
 
 class DashboardController extends AbstractController
 {
     #[Route('/dashboard', name: 'app_dashboard')]
-    public function index(EntityManagerInterface $em, MachineRepository $machineRepo): Response
+    public function index(Request $request, EntityManagerInterface $em, MachineRepository $machineRepo): Response
     {
         $user = $this->getUser();
         if (!$user) {
             return $this->redirectToRoute('app_login');
+        }
+
+        // Automatyczny powrót do niezakończonej sesji (chyba że przekazano ?stay=1)
+        if (!$request->query->getBoolean('stay', false)) {
+            $activeSession = $em->getRepository(WorkoutSession::class)->findOneBy(
+                ['user' => $user, 'endedAt' => null],
+                ['id' => 'DESC']
+            );
+
+            if ($activeSession) {
+                return $this->redirectToRoute('app_tracker_session', [
+                    'id' => $activeSession->getId(),
+                ]);
+            }
         }
 
         $plan = $em->getRepository(WorkoutPlan::class)->findOneBy(['user' => $user], ['id' => 'DESC']);
@@ -27,7 +42,6 @@ class DashboardController extends AbstractController
             $this->addFlash('warning', 'Witaj w systemie! Zanim ruszysz, wygeneruj swój pierwszy protokół operacyjny.');
             return $this->redirectToRoute('app_generator_start');
         }
-
 
         // --- ZLICZAMY TYLKO FIZYCZNIE ZAKOŃCZONE SESJE DLA BIEŻĄCEGO PLANU ---
         $completedSessionsCount = 0;
@@ -62,7 +76,7 @@ class DashboardController extends AbstractController
                 $totalTonnage += $session->getTotalTonnage();
             }
         }
-        $qb = $em->createQueryBuilder();
+
         $maxLifts = $em->createQueryBuilder()
             ->select('m.name as machineName, r.maxWeight as maxWeight, r.maxRepsAtMaxWeight as reps')
             ->from(\App\Entity\MachineRecord::class, 'r')
@@ -79,7 +93,7 @@ class DashboardController extends AbstractController
             $goal = $user->getCurrentGoal();
             $totalSeconds = 600;
 
-            // 1. Zbieramy dni, w których fizycznie Mamy przypisane ćwiczenia
+            // 1. Zbieramy dni, w których fizycznie mamy przypisane ćwiczenia
             $activeDays = [];
             foreach ($plan->getWorkoutExercises() as $ex) {
                 $day = $ex->getDayNumber();

@@ -2,6 +2,8 @@
 
 namespace App\Security;
 
+use App\Entity\WorkoutSession;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -22,9 +24,10 @@ class AppAuthenticator extends AbstractLoginFormAuthenticator
 
     public const LOGIN_ROUTE = 'app_login';
 
-    public function __construct(private UrlGeneratorInterface $urlGenerator)
-    {
-    }
+    public function __construct(
+        private UrlGeneratorInterface $urlGenerator,
+        private EntityManagerInterface $entityManager,
+    ) {}
 
     public function authenticate(Request $request): Passport
     {
@@ -44,13 +47,24 @@ class AppAuthenticator extends AbstractLoginFormAuthenticator
 
     public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): ?Response
     {
+        $activeSession = $this->entityManager->getRepository(WorkoutSession::class)->findOneBy(
+            ['user' => $token->getUser(), 'endedAt' => null],
+            ['id' => 'DESC']
+        );
+
+        if ($activeSession) {
+            $this->removeTargetPath($request->getSession(), $firewallName);
+
+            return new RedirectResponse($this->urlGenerator->generate('app_tracker_session', [
+                'id' => $activeSession->getId(),
+            ]));
+        }
+
         if ($targetPath = $this->getTargetPath($request->getSession(), $firewallName)) {
             return new RedirectResponse($targetPath);
         }
 
-        // Przekierowanie do panelu głównego po udanym logowaniu
         return new RedirectResponse($this->urlGenerator->generate('app_dashboard'));
-        
     }
 
     protected function getLoginUrl(Request $request): string
