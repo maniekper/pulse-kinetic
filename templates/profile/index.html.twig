@@ -32,10 +32,12 @@
             {% endfor %}
         </div>
 
-        <form action="{{ path('app_profile') }}" method="POST" class="grid grid-cols-1 xl:grid-cols-3 gap-8 relative z-10">
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-8 relative z-10">
             
-            <!-- Lewa Kolumna (2 sekcje) -->
-            <div class="xl:col-span-2 space-y-8">
+            <!-- Lewa Kolumna: Biometria & Dane identyfikacyjne (osobny formularz i przycisk) -->
+            <form action="{{ path('app_profile_update_identity') }}" method="POST" class="xl:col-span-2 space-y-8">
+                <input type="hidden" name="_token" value="{{ csrf_token('profile_identity_' ~ app.user.id) }}">
+
                 <div class="bg-[#111111]/95 backdrop-blur-xl p-8 border-l border-t border-white/5 shadow-2xl relative">
                     <div class="absolute top-0 right-0 w-12 h-12 bg-[#1a1a1a] flex items-center justify-center border-b border-l border-white/5">
                         <span class="material-symbols-outlined text-[#767575]">monitor_weight</span>
@@ -49,11 +51,70 @@
                         </div>
                         <div class="space-y-2 group">
                             <label class="text-[9px] font-bold text-[#767575] uppercase tracking-widest group-focus-within:text-primary-container transition-colors font-headline block">WAGA (KG)</label>
-                            <input type="number" step="0.1" name="weight" value="{{ app.user.weight }}" class="w-full bg-[#1a1a1a] border-0 border-b-2 border-white/10 px-4 py-3.5 font-headline text-lg text-white focus:outline-none focus:border-primary-container font-black tracking-tighter text-primary-container">
+                            <input type="number" step="0.1" name="weight" value="{{ app.user.weight }}" class="w-full bg-[#1a1a1a] border-0 border-b-2 border-white/10 px-4 py-3.5 font-headline text-lg text-primary-container focus:outline-none focus:border-primary-container font-black tracking-tighter">
                         </div>
                         <div class="space-y-2 group">
                             <label class="text-[9px] font-bold text-[#767575] uppercase tracking-widest group-focus-within:text-primary-container transition-colors font-headline block">WZROST (CM)</label>
                             <input type="number" step="1" name="height" value="{{ app.user.height }}" class="w-full bg-[#1a1a1a] border-0 border-b-2 border-white/10 px-4 py-3.5 font-headline text-lg text-white focus:outline-none focus:border-primary-container font-black tracking-tighter">
+                        </div>
+                    </div>
+
+                    {% set currentWeight = app.user.weight ? app.user.weight : 95 %}
+                    {% set sliderMin = (currentWeight * 0.75)|round(1, 'floor') %}
+                    {% set sliderMax = (currentWeight * 1.15)|round(1, 'ceil') %}
+                    {% set sliderMin = sliderMin < 35 ? 35 : sliderMin %}
+                    {% set sliderMax = sliderMax > 250 ? 250 : sliderMax %}
+                    {% set initialTarget = app.user.targetWeight is defined and app.user.targetWeight is not null ? app.user.targetWeight : currentWeight %}
+
+                    <input type="hidden" name="target_weight" id="targetWeightInput" value="{{ initialTarget|number_format(1, '.', '') }}">
+
+                    <div
+                        class="mt-6 pt-6 border-t border-white/5 space-y-4"
+                        data-current-weight="{{ currentWeight }}"
+                        id="targetWeightSliderBox"
+                    >
+                        <div class="bg-[#171717] border-l-2 border-primary-container p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="space-y-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-primary-container text-base">tune</span>
+                                    <label for="targetWeightSlider" class="font-headline font-black text-[11px] text-white uppercase tracking-widest cursor-pointer">
+                                        DOCELOWA WAGA — SUWAK REALNEGO CELU
+                                    </label>
+                                </div>
+                                <p class="font-body text-[11px] text-[#adaaaa] leading-relaxed">
+                                    Ustawia wagę docelową bez ręcznego wpisywania. Pokazuje różnicę względem obecnej masy, bezpieczne tempo tygodniowe i orientacyjny czas dojścia (zapisuje się po kliknięciu „Zapisz biometrię i dane”).
+                                </p>
+                            </div>
+                            <div class="shrink-0 text-left sm:text-right border-t sm:border-t-0 border-white/10 pt-2 sm:pt-0">
+                                <span class="font-headline font-bold text-[9px] text-[#767575] uppercase tracking-widest block">WYBRANY CEL</span>
+                                <span id="targetWeightReadout" class="font-headline font-black text-2xl text-primary-container tracking-tighter">
+                                    {{ initialTarget|number_format(1, '.', '') }} <span class="text-xs text-primary-container/75">kg</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-headline font-bold text-[9px] text-[#767575] uppercase tracking-widest">
+                                ZAKRES: {{ sliderMin }} – {{ sliderMax }} KG
+                            </span>
+                            <span id="targetWeightBadge" class="font-headline font-black text-[10px] uppercase tracking-widest text-primary-container">
+                                TRYB: REALNY
+                            </span>
+                        </div>
+
+                        <input
+                            type="range"
+                            id="targetWeightSlider"
+                            min="{{ sliderMin }}"
+                            max="{{ sliderMax }}"
+                            step="0.5"
+                            value="{{ initialTarget }}"
+                            class="pk-slider w-full cursor-pointer"
+                        >
+
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] font-body text-[#adaaaa]">
+                            <span>Przesuń suwak, aby dopasować tempo do regeneracji</span>
+                            <span id="targetWeightEstimate" class="font-headline font-bold text-white"></span>
                         </div>
                     </div>
 
@@ -78,21 +139,42 @@
                             <label class="text-[9px] font-bold text-[#767575] uppercase tracking-widest group-focus-within:text-primary-container transition-colors font-headline block">IMIĘ / PSEUDONIM</label>
                             <input type="text" name="name" value="{{ app.user.name }}" required class="w-full bg-[#1a1a1a] border-0 border-b-2 border-white/10 px-4 py-3.5 font-headline text-sm text-white focus:outline-none focus:border-primary-container font-bold">
                         </div>
-                        
+                    </div>
+
+                    <div class="mt-8 pt-6 border-t border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <p class="font-body text-[#767575] text-[11px] leading-relaxed">
+                            Zapisuje wyłącznie wiek, wagę, wzrost, cel wagi z suwaka (35–250 kg), BMI oraz imię/pseudonim. Nie zmienia celu operacyjnego ani planów treningowych.
+                        </p>
+                        <button type="submit" class="shrink-0 bg-[#1a1a1a] hover:bg-primary-container text-white hover:text-[#111111] border border-white/15 hover:border-primary-container py-4 px-6 flex items-center justify-center gap-3 font-headline font-black text-xs uppercase tracking-widest transition-all duration-300 cursor-pointer">
+                            <span>ZAPISZ BIOMETRIĘ I DANE</span>
+                            <span class="material-symbols-outlined text-base">person_check</span>
+                        </button>
                     </div>
                 </div>
-            </div>
+            </form>
 
-            <!-- Prawa Kolumna (Cel Treningowy i Zapis) -->
-            <div class="space-y-8">
+            <!-- Prawa Kolumna: Dyrektywa systemu (osobny formularz i przycisk) -->
+            <form action="{{ path('app_profile_update_goal') }}" method="POST" class="space-y-8">
+                <input type="hidden" name="_token" value="{{ csrf_token('profile_goal_' ~ app.user.id) }}">
+
                 <div class="bg-[#111111]/95 backdrop-blur-xl p-8 border-l border-t border-white/5 shadow-2xl relative h-full flex flex-col">
                     <div class="absolute top-0 right-0 w-12 h-12 bg-[#1a1a1a] flex items-center justify-center border-b border-l border-white/5">
                         <span class="material-symbols-outlined text-[#767575]">track_changes</span>
                     </div>
                     <h2 class="font-headline font-black text-sm text-white uppercase tracking-widest mb-4">DYREKTYWA SYSTEMU</h2>
-                    <p class="font-body text-[#767575] text-[11px] leading-relaxed mb-8">
+                    <p class="font-body text-[#767575] text-[11px] leading-relaxed mb-4">
                         Wybór celu zmienia działanie generatora parametrów (przerwy, objętość, zakresy powtórzeń).
                     </p>
+                    <div class="bg-[#171717] border-l-2 border-primary-container p-3.5 mb-8 space-y-1.5">
+                        <p class="font-headline font-bold text-[10px] text-primary-container uppercase tracking-widest">
+                            Co wprowadza ten przycisk:
+                        </p>
+                        <ul class="font-body text-[11px] text-[#adaaaa] leading-relaxed list-disc pl-4 space-y-1">
+                            <li>Zmienia wyłącznie główny cel operacyjny konta (nie zapisuje biometrii ani imienia).</li>
+                            <li>Aktualizuje nazwy, liczbę serii (4 / 3) oraz zakresy powtórzeń w Twoich istniejących planach.</li>
+                            <li>Wpływa na domyślne czasy przerw i wytyczne generatora przy kolejnych treningach.</li>
+                        </ul>
+                    </div>
                     
                     <div class="space-y-2 group mb-auto">
                         <label class="text-[9px] font-bold text-[#767575] uppercase tracking-widest group-focus-within:text-primary-container transition-colors font-headline block">GŁÓWNY CEL OPERACYJNY</label>
@@ -116,13 +198,120 @@
                         </div>
                     </div>
 
-                    <button type="submit" class="mt-12 w-full bg-primary-container hover:bg-primary-dim py-5 px-6 flex items-center justify-between group transition-all duration-300 active:scale-[0.98]">
+                    <button type="submit" class="mt-12 w-full bg-primary-container hover:bg-primary-dim py-5 px-6 flex items-center justify-between group transition-all duration-300 active:scale-[0.98] cursor-pointer">
                         <span class="font-headline font-black text-sm text-[#111111] uppercase tracking-widest">AKTUALIZUJ PARAMETRY</span>
                         <span class="material-symbols-outlined text-[#111111] font-black transition-transform duration-300 group-hover:translate-x-1.5">save</span>
                     </button>
                 </div>
+            </form>
+        </div>
+
+        <!-- SEKCJA: BILANS ENERGETYCZNY & MAKRO -->
+        <div class="relative z-10 mt-8">
+            <div class="bg-[#111111]/95 backdrop-blur-xl p-8 border-l border-t border-white/5 shadow-2xl relative">
+                <div class="absolute top-0 right-0 w-12 h-12 bg-[#1a1a1a] flex items-center justify-center border-b border-l border-white/5">
+                    <span class="material-symbols-outlined text-[#767575]">local_fire_department</span>
+                </div>
+                <div class="mb-6">
+                    <h2 class="font-headline font-black text-sm text-white uppercase tracking-widest mb-2">BILANS ENERGETYCZNY & MAKRO</h2>
+                    <p class="font-body text-[#767575] text-[11px] leading-relaxed">
+                        Wartości szacunkowe wyliczone na podstawie Twojej biometrii oraz wybranej dyrektywy systemu (wzór Mifflina-St Jeora, współczynnik aktywności ~{{ nutrition ? nutrition.pal : '1.55' }}).
+                    </p>
+                </div>
+
+                {% if nutrition %}
+                    {% if nutrition.safetyWarning %}
+                        <div class="{{ nutrition.safetyLevel == 'warning' ? 'bg-[#ff7351]/10 border-[#ff7351] text-[#ff7351]' : 'bg-white/5 border-white/20 text-[#adaaaa]' }} border p-4 mb-6 text-[11px] font-body">
+                            {{ nutrition.safetyWarning }}
+                        </div>
+                    {% endif %}
+
+                    <!-- Kafelki kalorii -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div class="bg-[#1a1a1a] border border-white/5 p-5">
+                            <span class="font-headline font-bold text-[9px] text-[#767575] uppercase tracking-widest block mb-1">BMR (BAZOWE)</span>
+                            <span class="font-headline font-black text-2xl text-white">{{ nutrition.bmr }} <span class="text-xs text-[#767575] font-bold">kcal</span></span>
+                        </div>
+                        <div class="bg-[#1a1a1a] border border-white/5 p-5">
+                            <span class="font-headline font-bold text-[9px] text-[#767575] uppercase tracking-widest block mb-1">TDEE (UTRZYMANIE)</span>
+                            <span class="font-headline font-black text-2xl text-white">{{ nutrition.tdee }} <span class="text-xs text-[#767575] font-bold">kcal</span></span>
+                        </div>
+                        <div class="bg-[#1a1a1a] border border-primary-container/40 p-5">
+                            <span class="font-headline font-bold text-[9px] text-primary-container uppercase tracking-widest block mb-1">CEL: {{ nutrition.goalLabel }}</span>
+                            <span class="font-headline font-black text-2xl text-primary-container">{{ nutrition.targetCalories }} <span class="text-xs text-primary-container/70 font-bold">kcal</span></span>
+                        </div>
+                    </div>
+
+                    <!-- Makroskładniki -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div class="bg-[#171717] border-l-2 border-primary-container p-4 flex items-center justify-between">
+                            <div>
+                                <span class="font-headline font-bold text-[9px] text-[#767575] uppercase tracking-widest block">BIAŁKO</span>
+                                <span class="font-body text-[10px] text-[#adaaaa]">Budowa i ochrona mięśni</span>
+                            </div>
+                            <span class="font-headline font-black text-xl text-white">{{ nutrition.protein }} <span class="text-xs text-[#767575]">g</span></span>
+                        </div>
+                        <div class="bg-[#171717] border-l-2 border-white/30 p-4 flex items-center justify-between">
+                            <div>
+                                <span class="font-headline font-bold text-[9px] text-[#767575] uppercase tracking-widest block">WĘGLOWODANY</span>
+                                <span class="font-body text-[10px] text-[#adaaaa]">Energia na trening</span>
+                            </div>
+                            <span class="font-headline font-black text-xl text-white">{{ nutrition.carbs }} <span class="text-xs text-[#767575]">g</span></span>
+                        </div>
+                        <div class="bg-[#171717] border-l-2 border-white/15 p-4 flex items-center justify-between">
+                            <div>
+                                <span class="font-headline font-bold text-[9px] text-[#767575] uppercase tracking-widest block">TŁUSZCZE</span>
+                                <span class="font-body text-[10px] text-[#adaaaa]">Gospodarka hormonalna</span>
+                            </div>
+                            <span class="font-headline font-black text-xl text-white">{{ nutrition.fat }} <span class="text-xs text-[#767575]">g</span></span>
+                        </div>
+                    </div>
+
+                    <!-- Zakres prawidłowej wagi, cel wagi i woda -->
+                    <div class="border-t border-white/5 pt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex flex-wrap items-center gap-6">
+                            <div>
+                                <span class="font-headline font-bold text-[9px] text-[#767575] uppercase tracking-widest block">ZAKRES WAGI (BMI 18.5–24.9)</span>
+                                <span class="font-headline font-black text-sm text-white">{{ nutrition.minIdealWeight }} – {{ nutrition.maxIdealWeight }} kg</span>
+                            </div>
+                            {% if nutrition.targetWeight and nutrition.weightDiff is not null and nutrition.weightDiff != 0 %}
+                                <div>
+                                    <span class="font-headline font-bold text-[9px] text-[#767575] uppercase tracking-widest block">CEL WAGI</span>
+                                    <span class="font-headline font-black text-sm text-primary-container">
+                                        {{ nutrition.targetWeight|number_format(1, '.', '') }} kg
+                                        <span class="text-[#adaaaa] font-bold">({{ nutrition.weightDiff > 0 ? '+' : '' }}{{ nutrition.weightDiff|number_format(1, '.', '') }} kg)</span>
+                                    </span>
+                                </div>
+                                <div>
+                                    <span class="font-headline font-bold text-[9px] text-[#767575] uppercase tracking-widest block">BEZPIECZNE TEMPO I CZAS</span>
+                                    <span class="font-headline font-black text-sm text-white">
+                                        {% if nutrition.weightDiff < 0 %}
+                                            do {{ nutrition.safeWeeklyLossKg }} kg/tydz.
+                                        {% else %}
+                                            do {{ nutrition.safeWeeklyGainKg }} kg/tydz.
+                                        {% endif %}
+                                        {% if nutrition.estimatedWeeksMin and nutrition.estimatedWeeksMax %}
+                                            <span class="text-[#adaaaa] font-bold">({{ nutrition.estimatedWeeksMin }}–{{ nutrition.estimatedWeeksMax }} tyg.)</span>
+                                        {% endif %}
+                                    </span>
+                                </div>
+                            {% endif %}
+                            <div>
+                                <span class="font-headline font-bold text-[9px] text-[#767575] uppercase tracking-widest block">WODA DZIENNIE</span>
+                                <span class="font-headline font-black text-sm text-white">~{{ nutrition.waterLiters }} l</span>
+                            </div>
+                        </div>
+                        <p class="font-body text-[10px] text-[#767575] max-w-md sm:text-right">
+                            Przy treningu siłowym i większej masie mięśniowej zakres BMI może być zaniżony. Traktuj te liczby jako punkt startowy i koryguj pod realne tempo zmian wagi.
+                        </p>
+                    </div>
+                {% else %}
+                    <div class="text-center p-6 border border-white/5 border-dashed">
+                        <span class="font-label text-[10px] text-[#767575] uppercase tracking-widest">Uzupełnij wiek, wagę i wzrost powyżej, aby wyliczyć bilans energetyczny i makro.</span>
+                    </div>
+                {% endif %}
             </div>
-        </form>
+        </div>
 
         <!-- SEKCJA: WYKLUCZONY SPRZĘT -->
         <div class="relative z-10 mt-8">
@@ -158,6 +347,7 @@
                 </div>
             </div>
         </div>
+
         <!-- SEKCJA: ZMIANA HASŁA -->
         <div class="relative z-10 mt-8">
             <div class="bg-[#111111]/95 backdrop-blur-xl p-8 border-l border-t border-white/5 shadow-2xl relative">
@@ -198,8 +388,10 @@
                 </form>
             </div>
         </div>
+
         <!-- STREFA NIEBEZPIECZNA -->
-        <div class="relative z-10 mt-12 bg-[#111111] border border-[#ff7351]/30 p-6 md:p-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">            <div>
+        <div class="relative z-10 mt-12 bg-[#111111] border border-[#ff7351]/30 p-6 md:p-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+            <div>
                 <h3 class="font-headline font-black text-sm text-[#ff7351] uppercase tracking-widest mb-1">
                     STREFA NIEBEZPIECZNA
                 </h3>
@@ -267,9 +459,12 @@
         </div>
     </main>
 
-    <!-- Skrypt do obsługi dropdownów -->
+    <!-- Skrypt do obsługi dropdownów i suwaka -->
     {% block javascripts %}
         {{ parent() }}
         {{ encore_entry_script_tags('profile') }}
     {% endblock %}
 {% endblock %}
+
+
+

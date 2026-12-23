@@ -211,3 +211,36 @@
     stroke: #3f3f46;
     stroke-width: 2px;
 }
+/* Suwak celu wagi w profilu */
+.pk-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    background: #262626;
+    outline: none;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.pk-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 22px;
+    background: var(--theme-main, #d4ff00);
+    border: 1px solid #111111;
+    cursor: pointer;
+    box-shadow: 0 0 0 2px var(--theme-shadow, rgba(212, 255, 0, 0.2));
+}
+.pk-slider::-moz-range-track {
+    height: 6px;
+    background: #262626;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.pk-slider::-moz-range-thumb {
+    width: 18px;
+    height: 22px;
+    background: var(--theme-main, #d4ff00);
+    border: 1px solid #111111;
+    border-radius: 0;
+    cursor: pointer;
+    box-shadow: 0 0 0 2px var(--theme-shadow, rgba(212, 255, 0, 0.2));
+}

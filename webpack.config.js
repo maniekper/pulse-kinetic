@@ -21,6 +21,7 @@ Encore
      * and one CSS file (e.g. app.css) if your JavaScript imports CSS.
      */
     .addEntry("app", "./assets/app.js")
+    .addEntry("workout_session_guard", "./assets/js/workout_session_guard.js")
     .addEntry("app_layout", "./assets/js/app_layout.js")
     .addEntry("generator", "./assets/js/generator.js")
     .addEntry("swap_modal", "./assets/js/_swap_modal.js")

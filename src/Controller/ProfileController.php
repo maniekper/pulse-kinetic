@@ -2,95 +2,153 @@
 
 namespace App\Controller;
 
+use App\Entity\Machine;
+use App\Entity\User;
+use App\Entity\WorkoutPlan;
+use App\Repository\GoalRepository;
+use App\Service\NutritionCalculatorService;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Attribute\Route;
-use App\Repository\GoalRepository;
-use Doctrine\ORM\EntityManagerInterface;
-use App\Entity\User;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
-use App\Entity\WorkoutPlan; // Dodany niezbędny import
 
 class ProfileController extends AbstractController
 {
-    #[Route('/profile', name: 'app_profile')]
-    public function index(Request $request, GoalRepository $goalRepository, EntityManagerInterface $entityManager): Response
-    {
+    #[Route('/profile', name: 'app_profile', methods: ['GET'])]
+    public function index(
+        GoalRepository $goalRepository,
+        NutritionCalculatorService $nutritionCalculator
+    ): Response {
         $user = $this->getUser();
-        if (!$user) {
+        if (!$user instanceof User) {
             return $this->redirectToRoute('app_login');
         }
 
-        /** @var \App\Entity\User $user */
-
-        if ($request->isMethod('POST')) {
-            $user->setName($request->request->get('name'));
-            $user->setGender($request->request->get('gender'));
-            $user->setWeight((float) $request->request->get('weight'));
-            $user->setHeight((float) $request->request->get('height'));
-            $user->setAge((int) $request->request->get('age'));
-
-            $goalId = $request->request->get('goal_id');
-            if ($goalId) {
-                $newGoal = $goalRepository->find($goalId);
-                // BYŁO: if ($newGoal && $newGoal !== $user->getCurrentGoal()) {
-
-                // ZMIEŃ NA:
-                if ($newGoal) {
-                    $user->setCurrentGoal($newGoal);
-
-                    $goalName = $newGoal->getName();
-                    $lowerGoalName = mb_strtolower($goalName, 'UTF-8');
-
-                    // BEZPIECZNA AKTUALIZACJA PLANU W LOCIE
-                    $plans = $entityManager->getRepository(WorkoutPlan::class)->findBy(['user' => $user]);
-
-                    foreach ($plans as $plan) {
-                        $plan->setName('Plan: ' . $goalName . ' (Zaktualizowano)');
-
-                        foreach ($plan->getWorkoutExercises() as $exercise) {
-                            $machine = $exercise->getMachine();
-                            $isCompound = $machine ? ($machine->getMechanicType() === 'compound') : false;
-
-                            // Pobieramy dane z wybranego właśnie nowego celu
-                            $minReps = $isCompound ? $newGoal->getBaseCompoundRepsMin() : $newGoal->getBaseIsolationRepsMin();
-                            $maxReps = $isCompound ? $newGoal->getBaseCompoundRepsMax() : $newGoal->getBaseIsolationRepsMax();
-
-                            $exercise->setSets($isCompound ? 4 : 3);
-                            $exercise->setReps($minReps . '-' . $maxReps);
-                        }
-                    }
-                }
-            }
-
-            $entityManager->flush();
-            $this->addFlash('success', 'Profil i parametry treningowe zostały natychmiast zaktualizowane.');
-
-            return $this->redirectToRoute('app_profile');
-        }
-
-        $goals = $goalRepository->findAll();
-
         return $this->render('profile/index.html.twig', [
-            'goals' => $goals,
-            'bannedMachines' => $user->getBannedMachines()
+            'goals' => $goalRepository->findAll(),
+            'bannedMachines' => $user->getBannedMachines(),
+            'nutrition' => $nutritionCalculator->calculate($user),
         ]);
     }
 
-    #[Route('/profile/unban/{id}', name: 'app_profile_unban', methods: ['POST'])]
-    public function unbanMachine(\App\Entity\Machine $machine, EntityManagerInterface $em): Response
+    #[Route('/profile/identity', name: 'app_profile_update_identity', methods: ['POST'])]
+    public function updateIdentity(Request $request, EntityManagerInterface $entityManager): Response
     {
-        /** @var \App\Entity\User $user */
         $user = $this->getUser();
-        if ($user) {
+        if (!$user instanceof User) {
+            return $this->redirectToRoute('app_login');
+        }
+
+        if (!$this->isCsrfTokenValid('profile_identity_' . $user->getId(), (string) $request->request->get('_token'))) {
+            $this->addFlash('error', 'Nieprawidłowy token bezpieczeństwa.');
+            return $this->redirectToRoute('app_profile');
+        }
+
+        $name = trim((string) $request->request->get('name', ''));
+        if ($name === '') {
+            $this->addFlash('error', 'Imię / pseudonim nie może być puste.');
+            return $this->redirectToRoute('app_profile');
+        }
+
+        $age = max(0, (int) $request->request->get('age', 0));
+        $weight = max(0.0, (float) str_replace(',', '.', (string) $request->request->get('weight', '0')));
+        $height = max(0.0, (float) str_replace(',', '.', (string) $request->request->get('height', '0')));
+
+        $targetWeightRaw = trim((string) $request->request->get('target_weight', ''));
+        $targetWeight = null;
+        if ($targetWeightRaw !== '') {
+            $parsedTarget = (float) str_replace(',', '.', $targetWeightRaw);
+            if ($parsedTarget < 35.0 || $parsedTarget > 250.0) {
+                $this->addFlash('error', 'Waga docelowa powinna mieścić się w zakresie 35–250 kg.');
+                return $this->redirectToRoute('app_profile');
+            }
+            $targetWeight = round($parsedTarget, 1);
+        }
+
+        $user->setName($name);
+        $user->setAge($age);
+        $user->setWeight($weight);
+        $user->setHeight($height);
+
+        if (method_exists($user, 'setTargetWeight')) {
+            $user->setTargetWeight($targetWeight);
+        }
+
+        if ($request->request->has('gender')) {
+            $user->setGender((string) $request->request->get('gender'));
+        }
+
+        $entityManager->flush();
+        $this->addFlash('success', 'Zaktualizowano biometrię, parametry oraz dane identyfikacyjne.');
+
+        return $this->redirectToRoute('app_profile');
+    }
+
+    #[Route('/profile/goal', name: 'app_profile_update_goal', methods: ['POST'])]
+    public function updateGoal(
+        Request $request,
+        GoalRepository $goalRepository,
+        EntityManagerInterface $entityManager
+    ): Response {
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            return $this->redirectToRoute('app_login');
+        }
+
+        if (!$this->isCsrfTokenValid('profile_goal_' . $user->getId(), (string) $request->request->get('_token'))) {
+            $this->addFlash('error', 'Nieprawidłowy token bezpieczeństwa.');
+            return $this->redirectToRoute('app_profile');
+        }
+
+        $goalId = $request->request->get('goal_id');
+        $newGoal = $goalId ? $goalRepository->find($goalId) : null;
+
+        if (!$newGoal) {
+            $this->addFlash('error', 'Nie wybrano prawidłowego celu operacyjnego.');
+            return $this->redirectToRoute('app_profile');
+        }
+
+        $user->setCurrentGoal($newGoal);
+        $goalName = $newGoal->getName();
+
+        $plans = $entityManager->getRepository(WorkoutPlan::class)->findBy(['user' => $user]);
+        foreach ($plans as $plan) {
+            $plan->setName('Plan: ' . $goalName . ' (Zaktualizowano)');
+
+            foreach ($plan->getWorkoutExercises() as $exercise) {
+                $machine = $exercise->getMachine();
+                $isCompound = $machine ? ($machine->getMechanicType() === 'compound') : false;
+
+                $minReps = $isCompound ? $newGoal->getBaseCompoundRepsMin() : $newGoal->getBaseIsolationRepsMin();
+                $maxReps = $isCompound ? $newGoal->getBaseCompoundRepsMax() : $newGoal->getBaseIsolationRepsMax();
+
+                $exercise->setSets($isCompound ? 4 : 3);
+                $exercise->setReps($minReps . '-' . $maxReps);
+            }
+        }
+
+        $entityManager->flush();
+        $this->addFlash('success', 'Zaktualizowano dyrektywę systemu oraz parametry istniejących planów.');
+
+        return $this->redirectToRoute('app_profile');
+    }
+
+    #[Route('/profile/unban/{id}', name: 'app_profile_unban', methods: ['POST'])]
+    public function unbanMachine(Machine $machine, EntityManagerInterface $em): Response
+    {
+        $user = $this->getUser();
+        if ($user instanceof User) {
             $user->removeBannedMachine($machine);
             $em->flush();
             $this->addFlash('success', 'Maszyna przywrócona. Będzie ponownie brana pod uwagę przez generator.');
         }
+
         return $this->redirectToRoute('app_profile');
     }
+
     #[Route('/profile/delete', name: 'app_profile_delete', methods: ['POST'])]
     public function deleteAccount(
         Request $request,
@@ -98,30 +156,25 @@ class ProfileController extends AbstractController
         UserPasswordHasherInterface $passwordHasher,
         TokenStorageInterface $tokenStorage
     ): Response {
-        /** @var User|null $user */
         $user = $this->getUser();
-        if (!$user) {
+        if (!$user instanceof User) {
             return $this->redirectToRoute('app_login');
         }
 
-        // 1. Weryfikacja tokena CSRF
-        if (!$this->isCsrfTokenValid('delete_account_' . $user->getId(), $request->request->get('_token'))) {
+        if (!$this->isCsrfTokenValid('delete_account_' . $user->getId(), (string) $request->request->get('_token'))) {
             $this->addFlash('error', 'Nieprawidłowy token bezpieczeństwa.');
             return $this->redirectToRoute('app_profile');
         }
 
-        // 2. Weryfikacja hasła (zabezpieczenie przed przypadkowym usunięciem)
         $password = (string) $request->request->get('confirm_password', '');
         if (!$passwordHasher->isPasswordValid($user, $password)) {
             $this->addFlash('error', 'Nieprawidłowe hasło. Konto nie zostało usunięte.');
             return $this->redirectToRoute('app_profile');
         }
 
-        // 3. Wylogowanie i wyczyszczenie sesji przed usunięciem
         $tokenStorage->setToken(null);
         $request->getSession()->invalidate();
 
-        // 4. Usunięcie użytkownika z bazy
         $em->remove($user);
         $em->flush();
 
@@ -129,12 +182,12 @@ class ProfileController extends AbstractController
 
         return $this->redirectToRoute('app_login');
     }
+
     #[Route('/profile/equipment-weights', name: 'app_profile_equipment_weights', methods: ['POST'])]
     public function updateEquipmentWeights(Request $request, EntityManagerInterface $em): Response
     {
-        /** @var User|null $user */
         $user = $this->getUser();
-        if (!$user) {
+        if (!$user instanceof User) {
             return $this->redirectToRoute('app_login');
         }
 
@@ -166,13 +219,12 @@ class ProfileController extends AbstractController
         EntityManagerInterface $em,
         UserPasswordHasherInterface $passwordHasher
     ): Response {
-        /** @var User|null $user */
         $user = $this->getUser();
-        if (!$user) {
+        if (!$user instanceof User) {
             return $this->redirectToRoute('app_login');
         }
 
-        if (!$this->isCsrfTokenValid('change_password_' . $user->getId(), $request->request->get('_token'))) {
+        if (!$this->isCsrfTokenValid('change_password_' . $user->getId(), (string) $request->request->get('_token'))) {
             $this->addFlash('error', 'Nieprawidłowy token bezpieczeństwa.');
             return $this->redirectToRoute('app_profile');
         }

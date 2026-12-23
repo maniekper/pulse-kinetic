@@ -62,6 +62,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column]
     private ?float $height = null;
 
+    #[ORM\Column(type: 'float', nullable: true)]
+    private ?float $targetWeight = null;
+
     #[ORM\ManyToOne(inversedBy: 'users')]
     private ?Goal $currentGoal = null;
 
@@ -194,6 +197,17 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     {
         $this->age = $age;
 
+        return $this;
+    }
+
+    public function getTargetWeight(): ?float
+    {
+        return $this->targetWeight;
+    }
+
+    public function setTargetWeight(?float $targetWeight): static
+    {
+        $this->targetWeight = $targetWeight;
         return $this;
     }
 
