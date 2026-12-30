@@ -2,21 +2,24 @@
 
 namespace App\Controller;
 
+use App\Entity\Machine;
 use App\Entity\MachineRecord;
 use App\Entity\WorkoutPlan;
+use App\Entity\WorkoutSet;
+use App\Service\EstimatedProgressionCalculatorService;
+use App\Service\LoadCalculatorService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-use App\Entity\Machine;
-use App\Entity\WorkoutSet;
-use Symfony\Component\HttpFoundation\JsonResponse;
 
 class AchievementController extends AbstractController
 {
     #[Route('/achievements', name: 'app_achievements')]
-    public function index(EntityManagerInterface $em): Response
+    public function index(EntityManagerInterface $em, LoadCalculatorService $loadCalculator): Response
     {
+        /** @var \App\Entity\User|null $user */
         $user = $this->getUser();
         if (!$user) {
             return $this->redirectToRoute('app_login');
@@ -35,13 +38,89 @@ class AchievementController extends AbstractController
         $lifetimeTonnage = (float) $stats['lifetimeTonnage'];
 
         // 2. Rejestr Maksymów (Personal Bests)
-        // Pobieramy rekordy posortowane od największego ciężaru
         $records = $em->getRepository(MachineRecord::class)->findBy(
             ['user' => $user],
             ['maxWeight' => 'DESC']
         );
 
-        // 3. Aktywny plan (potrzebny, aby górny pasek/sidebar wiedział, co wyświetlać)
+        // 3. Maszyny do wykresu: tylko >= 2 sesje + informacja czy ciężar się zmienił
+        $userBodyWeight = (method_exists($user, 'getWeight') && $user->getWeight())
+            ? (float) $user->getWeight()
+            : null;
+
+        $sets = $em->createQuery(
+            'SELECT ws, s, m
+             FROM App\Entity\WorkoutSet ws
+             JOIN ws.workoutSession s
+             JOIN ws.machine m
+             WHERE s.user = :user
+               AND ws.isCompleted = true
+               AND ws.reps > 0
+             ORDER BY s.startedAt ASC, ws.loggedAt ASC'
+        )
+            ->setParameter('user', $user)
+            ->getResult();
+
+        $byMachine = [];
+        /** @var WorkoutSet $set */
+        foreach ($sets as $set) {
+            $machine = $set->getMachine();
+            $session = $set->getWorkoutSession();
+            if (!$machine || !$session) {
+                continue;
+            }
+
+            $weight = (float) $set->getWeight();
+            $effectiveWeight = $loadCalculator->calculateEffectiveWeight($machine, $weight, $userBodyWeight);
+            if ($effectiveWeight <= 0.0) {
+                continue;
+            }
+
+            $mId = $machine->getId();
+            $sId = $session->getId() ?? spl_object_id($session);
+
+            if (!isset($byMachine[$mId])) {
+                $byMachine[$mId] = [
+                    'machine' => $machine,
+                    'sessions' => [],
+                ];
+            }
+
+            $byMachine[$mId]['sessions'][$sId] = max(
+                $byMachine[$mId]['sessions'][$sId] ?? 0.0,
+                $effectiveWeight
+            );
+        }
+
+        $chartMachines = [];
+        foreach ($byMachine as $entry) {
+            $sessionWeights = array_values($entry['sessions']);
+            $sessionsCount = count($sessionWeights);
+            if ($sessionsCount < 2) {
+                continue;
+            }
+
+            $first = (float) $sessionWeights[0];
+            $last = (float) $sessionWeights[$sessionsCount - 1];
+            $delta = round($last - $first, 1);
+            $hasChanged = abs($delta) >= 0.5;
+
+            $chartMachines[] = [
+                'machine' => $entry['machine'],
+                'sessionsCount' => $sessionsCount,
+                'delta' => $delta,
+                'hasChanged' => $hasChanged,
+            ];
+        }
+
+        usort($chartMachines, static function (array $a, array $b): int {
+            if ($a['hasChanged'] !== $b['hasChanged']) {
+                return $b['hasChanged'] <=> $a['hasChanged'];
+            }
+            return strcasecmp((string) $a['machine']->getName(), (string) $b['machine']->getName());
+        });
+
+        // 4. Aktywny plan
         $plan = $em->getRepository(WorkoutPlan::class)->findOneBy(
             ['user' => $user],
             ['id' => 'DESC']
@@ -51,14 +130,16 @@ class AchievementController extends AbstractController
             'totalSessions' => $totalSessions,
             'lifetimeTonnage' => $lifetimeTonnage,
             'records' => $records,
+            'chartMachines' => $chartMachines,
             'plan' => $plan,
         ]);
     }
+
     #[Route('/achievements/strength-data/{id}', name: 'app_achievements_strength_data', methods: ['GET'])]
     public function strengthData(
         Machine $machine,
         EntityManagerInterface $em,
-        \App\Service\EstimatedProgressionCalculatorService $estimatedProgression
+        EstimatedProgressionCalculatorService $estimatedProgression
     ): JsonResponse {
         /** @var \App\Entity\User|null $user */
         $user = $this->getUser();
@@ -73,7 +154,6 @@ class AchievementController extends AbstractController
              WHERE s.user = :user
                AND ws.machine = :machine
                AND ws.isCompleted = true
-               AND ws.weight > 0
                AND ws.reps > 0
              ORDER BY s.startedAt ASC, ws.loggedAt ASC'
         )
@@ -93,10 +173,11 @@ class AchievementController extends AbstractController
             $session = $set->getWorkoutSession();
             $sessionKey = $session ? 's_' . $session->getId() : 'd_' . $set->getLoggedAt()->format('Y-m-d');
             $weight = (float) $set->getWeight();
-            $reps = (int) $set->getReps();
 
             $displayWeight = $estimatedProgression->resolveDisplayWeight($machine, $weight, $userBodyWeight);
-            $oneRm = $reps === 1 ? $displayWeight : round($displayWeight * (1 + $reps / 30), 1);
+            if ($displayWeight <= 0.0) {
+                continue;
+            }
 
             if (!isset($grouped[$sessionKey])) {
                 $sessionCounter++;
@@ -107,28 +188,28 @@ class AchievementController extends AbstractController
                     'sessionNumber' => $sessionCounter,
                     'date' => $dateStr,
                     'label' => sprintf('S%d · %s', $sessionCounter, $dateStr),
-                    'oneRm' => $oneRm,
-                    'maxWeight' => $displayWeight,
+                    'weight' => $displayWeight,
                 ];
             } else {
-                $grouped[$sessionKey]['oneRm'] = max($grouped[$sessionKey]['oneRm'], $oneRm);
-                $grouped[$sessionKey]['maxWeight'] = max($grouped[$sessionKey]['maxWeight'], $displayWeight);
+                $grouped[$sessionKey]['weight'] = max($grouped[$sessionKey]['weight'], $displayWeight);
             }
         }
 
         $labels = [];
         $dates = [];
         $sessionNumbers = [];
-        $oneRmData = [];
-        $maxWeightData = [];
+        $weightData = [];
 
         foreach ($grouped as $entry) {
             $labels[] = $entry['label'];
             $dates[] = $entry['date'];
             $sessionNumbers[] = $entry['sessionNumber'];
-            $oneRmData[] = round($entry['oneRm'], 1);
-            $maxWeightData[] = round($entry['maxWeight'], 1);
+            $weightData[] = round($entry['weight'], 1);
         }
+
+        $estimatedWeights = count($weightData) >= 2
+            ? $estimatedProgression->calculateTrajectory($user, $machine, $weightData, 'maxWeight')
+            : $weightData;
 
         return new JsonResponse([
             'machine' => $machine->getName(),
@@ -137,10 +218,8 @@ class AchievementController extends AbstractController
             'sessionNumbers' => $sessionNumbers,
             'dates' => $dates,
             'labels' => $labels,
-            'oneRm' => $oneRmData,
-            'maxWeight' => $maxWeightData,
-            'estimatedOneRm' => $estimatedProgression->calculateTrajectory($user, $machine, $oneRmData, 'oneRm'),
-            'estimatedMaxWeight' => $estimatedProgression->calculateTrajectory($user, $machine, $maxWeightData, 'maxWeight'),
+            'weight' => $weightData,
+            'estimatedWeight' => $estimatedWeights,
         ]);
     }
 }

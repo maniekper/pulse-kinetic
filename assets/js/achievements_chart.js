@@ -4,9 +4,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const select = document.getElementById("strengthMachineSelect");
     const canvas = document.getElementById("strengthChart");
     const emptyMsg = document.getElementById("strengthChartEmpty");
-    const metricButtons = document.querySelectorAll(".strength-metric-btn");
     const dateAxisBar = document.getElementById("strengthDateAxisBar");
     const latestDateLabel = document.getElementById("strengthLatestDateLabel");
+    const changedBtn = document.getElementById("strengthChangedOnlyBtn");
+    const allBtn = document.getElementById("strengthAllSessionsBtn");
 
     if (!select || !canvas) {
         return;
@@ -14,24 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let chartInstance = null;
     let currentData = null;
-    let activeMetric = "oneRm";
-
-    const metricConfig = {
-        oneRm: {
-            actualKey: "oneRm",
-            estimatedKey: "estimatedOneRm",
-            actualLabel: "Bieżący 1RM (kg)",
-            estimatedLabel: "Szacowany 1RM (kg)",
-            unit: "kg",
-        },
-        maxWeight: {
-            actualKey: "maxWeight",
-            estimatedKey: "estimatedMaxWeight",
-            actualLabel: "Bieżący ciężar w sesji (kg)",
-            estimatedLabel: "Szacowany ciężar w sesji (kg)",
-            unit: "kg",
-        },
-    };
+    let onlyChanged = true;
 
     const getThemeColor = () => {
         const val = getComputedStyle(document.documentElement)
@@ -51,9 +35,61 @@ document.addEventListener("DOMContentLoaded", () => {
         return `rgba(${r}, ${g}, ${b}, ${alpha})`;
     };
 
+    const updateFilterButtons = () => {
+        const activeClasses = [
+            "bg-primary-container",
+            "text-[#111111]",
+            "border-primary-container",
+            "font-black",
+        ];
+        const inactiveClasses = [
+            "bg-[#1a1a1a]",
+            "text-[#767575]",
+            "border-white/10",
+            "font-bold",
+        ];
+
+        [
+            [changedBtn, onlyChanged],
+            [allBtn, !onlyChanged],
+        ].forEach(([btn, isActive]) => {
+            if (!btn) return;
+            btn.classList.remove(...activeClasses, ...inactiveClasses);
+            btn.classList.add(...(isActive ? activeClasses : inactiveClasses));
+        });
+    };
+
+    const applySelectFilter = () => {
+        const options = Array.from(select.options);
+        let firstVisible = null;
+
+        options.forEach((opt) => {
+            const changed = opt.dataset.hasChanged === "1";
+            const visible = !onlyChanged || changed;
+            opt.hidden = !visible;
+            opt.disabled = !visible;
+            if (visible && !firstVisible) {
+                firstVisible = opt;
+            }
+        });
+
+        if (!firstVisible) {
+            currentData = null;
+            renderChart();
+            return;
+        }
+
+        const currentOpt = select.selectedOptions[0];
+        if (!currentOpt || currentOpt.hidden) {
+            select.value = firstVisible.value;
+        }
+
+        loadMachineData(select.value);
+    };
+
     const updateDateAxisSummary = () => {
         if (!dateAxisBar || !latestDateLabel) return;
-        const dates = currentData?.dates || currentData?.labels || [];
+        const dates = currentData?.dates || [];
         const sessionCount = Number(
             currentData?.sessionCount || dates.length || 0,
         );
@@ -62,19 +98,21 @@ document.addEventListener("DOMContentLoaded", () => {
             dateAxisBar.classList.add("hidden");
             return;
         }
+
         dateAxisBar.classList.remove("hidden");
         const firstDate = dates[0];
         const lastDate = dates[dates.length - 1];
         const rangeText =
             dates.length > 1 ? `${firstDate} — ${lastDate}` : firstDate;
-        latestDateLabel.textContent = `${sessionCount} ${sessionCount === 1 ? "SESJA" : "SESJI"} · ${rangeText}`;
+        const modeTag = currentData?.isAssisted ? " · ASYSTA (EFEKTYWNY)" : "";
+        latestDateLabel.textContent = `${sessionCount} ${sessionCount === 1 ? "SESJA" : "SESJI"} · ${rangeText}${modeTag}`;
     };
 
     const renderChart = () => {
         if (
             !currentData ||
             !currentData.labels ||
-            currentData.labels.length === 0
+            currentData.labels.length < 2
         ) {
             if (chartInstance) {
                 chartInstance.destroy();
@@ -91,9 +129,8 @@ document.addEventListener("DOMContentLoaded", () => {
         updateDateAxisSummary();
 
         const color = getThemeColor();
-        const cfg = metricConfig[activeMetric] || metricConfig.oneRm;
-        const actualValues = currentData[cfg.actualKey] || [];
-        const estimatedValues = currentData[cfg.estimatedKey] || [];
+        const actualValues = currentData.weight || [];
+        const estimatedValues = currentData.estimatedWeight || [];
 
         if (chartInstance) {
             chartInstance.destroy();
@@ -110,7 +147,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 labels: currentData.labels,
                 datasets: [
                     {
-                        label: cfg.actualLabel,
+                        label: "Bieżący ciężar (kg)",
                         data: actualValues,
                         borderColor: color,
                         backgroundColor: gradient,
@@ -125,7 +162,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         order: 1,
                     },
                     {
-                        label: cfg.estimatedLabel,
+                        label: "Szacowany ciężar (kg)",
                         data: estimatedValues,
                         borderColor: "#ef4444",
                         backgroundColor: "rgba(239, 68, 68, 0.08)",
@@ -164,7 +201,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 return label ? `Sesja: ${label}` : "";
                             },
                             label: (context) =>
-                                ` ${context.dataset.label}: ${context.parsed.y} ${cfg.unit}`,
+                                ` ${context.dataset.label}: ${context.parsed.y} kg`,
                         },
                     },
                 },
@@ -235,39 +272,18 @@ document.addEventListener("DOMContentLoaded", () => {
         loadMachineData(e.target.value);
     });
 
-    metricButtons.forEach((btn) => {
-        btn.addEventListener("click", () => {
-            activeMetric = btn.dataset.metric;
-
-            metricButtons.forEach((b) => {
-                b.classList.remove(
-                    "bg-primary-container",
-                    "text-[#111111]",
-                    "border-primary-container",
-                );
-                b.classList.add(
-                    "bg-[#1a1a1a]",
-                    "text-[#767575]",
-                    "border-white/10",
-                );
-            });
-
-            btn.classList.remove(
-                "bg-[#1a1a1a]",
-                "text-[#767575]",
-                "border-white/10",
-            );
-            btn.classList.add(
-                "bg-primary-container",
-                "text-[#111111]",
-                "border-primary-container",
-            );
-
-            renderChart();
-        });
+    changedBtn?.addEventListener("click", () => {
+        onlyChanged = true;
+        updateFilterButtons();
+        applySelectFilter();
     });
 
-    if (select.value) {
-        loadMachineData(select.value);
-    }
+    allBtn?.addEventListener("click", () => {
+        onlyChanged = false;
+        updateFilterButtons();
+        applySelectFilter();
+    });
+
+    updateFilterButtons();
+    applySelectFilter();
 });

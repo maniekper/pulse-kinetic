@@ -96,47 +96,53 @@
             </div>
 
             <!-- SEKCJA 2.5: WYKRES WZROSTU SIŁY -->
-            {% if records|length > 0 %}
-                <div>
-                    <div class="kinetic-section-title-wrap mb-6">
-                        <h2 class="kinetic-section-title">PROGRESJA SIŁOWA</h2>
-                    </div>
+            <div>
+                <div class="kinetic-section-title-wrap mb-6">
+                    <h2 class="kinetic-section-title">PROGRESJA SIŁOWA</h2>
+                </div>
 
+                {% if chartMachines|length > 0 %}
                     <div class="bg-[#111111] border border-white/10 shadow-2xl p-5 md:p-8 space-y-6">
-                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/5 pb-5">
-                            <!-- Wybór maszyny -->
+                        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-white/5 pb-5">
+                            <!-- Wybór maszyny (>= 2 sesje) -->
                             <div class="flex-1 max-w-md">
                                 <label for="strengthMachineSelect" class="font-label text-[10px] text-[#767575] uppercase tracking-widest block mb-2">
-                                    WYBIERZ ĆWICZENIE / MASZYNĘ
+                                    WYBIERZ ĆWICZENIE / MASZYNĘ (MIN. 2 SESJE)
                                 </label>
                                 <select
                                     id="strengthMachineSelect"
                                     data-url-template="{{ path('app_achievements_strength_data', {'id': '__ID__'}) }}"
                                     class="w-full bg-[#1a1a1a] border border-white/10 focus:border-primary-container focus:ring-0 px-4 py-3 font-headline font-bold text-xs text-white uppercase tracking-wider"
                                 >
-                                    {% for record in records %}
-                                        <option value="{{ record.machine.id }}">
-                                            {{ record.machine.name }} ({{ record.maxWeight }} kg)
+                                    {% for item in chartMachines %}
+                                        {% set sign = item.delta > 0 ? '+' : '' %}
+                                        <option
+                                            value="{{ item.machine.id }}"
+                                            data-has-changed="{{ item.hasChanged ? '1' : '0' }}"
+                                        >
+                                            {{ item.machine.name }} ({{ item.sessionsCount }} sesji · {{ sign }}{{ item.delta }} kg)
                                         </option>
                                     {% endfor %}
                                 </select>
                             </div>
 
-                            <!-- Przełącznik metryk (bez TONAŻ) -->
+                            <!-- Filtr: tylko ze zmianą vs wszystkie >= 2 sesje -->
                             <div class="flex flex-wrap gap-2">
                                 <button
                                     type="button"
-                                    data-metric="oneRm"
-                                    class="strength-metric-btn bg-primary-container text-[#111111] border border-primary-container px-4 py-2.5 font-headline font-black text-[10px] uppercase tracking-widest transition-colors cursor-pointer"
+                                    id="strengthChangedOnlyBtn"
+                                    data-filter="changed"
+                                    class="bg-primary-container text-[#111111] border border-primary-container px-4 py-2.5 font-headline font-black text-[10px] uppercase tracking-widest transition-colors cursor-pointer"
                                 >
-                                    1RM (SZAC.)
+                                    TYLKO ZE ZMIANĄ
                                 </button>
                                 <button
                                     type="button"
-                                    data-metric="maxWeight"
-                                    class="strength-metric-btn bg-[#1a1a1a] text-[#767575] hover:text-white border border-white/10 px-4 py-2.5 font-headline font-bold text-[10px] uppercase tracking-widest transition-colors cursor-pointer"
+                                    id="strengthAllSessionsBtn"
+                                    data-filter="all"
+                                    class="bg-[#1a1a1a] text-[#767575] hover:text-white border border-white/10 px-4 py-2.5 font-headline font-bold text-[10px] uppercase tracking-widest transition-colors cursor-pointer"
                                 >
-                                    MAX CIĘŻAR
+                                    WSZYSTKIE (≥2 SESJE)
                                 </button>
                             </div>
                         </div>
@@ -147,11 +153,11 @@
                                 <span>OŚ CZASU TRENINGÓW</span>
                                 <span class="inline-flex items-center gap-1.5 text-white">
                                     <span class="w-3 h-0.5 bg-primary-container inline-block"></span>
-                                    BIEŻĄCY POSTĘP
+                                    BIEŻĄCY CIĘŻAR
                                 </span>
                                 <span class="inline-flex items-center gap-1.5 text-[#f87171]">
                                     <span class="w-3 h-0.5 border-t-2 border-dashed border-[#ef4444] inline-block"></span>
-                                    SZACOWANY POSTĘP
+                                    SZACOWANY CIĘŻAR
                                 </span>
                             </div>
                             <span id="strengthLatestDateLabel" class="font-headline font-bold text-primary-container"></span>
@@ -160,13 +166,19 @@
                         <!-- Kontener na wykres -->
                         <div class="relative h-72 md:h-80 w-full">
                             <canvas id="strengthChart"></canvas>
-                            <div id="strengthChartEmpty" class="hidden absolute inset-0 flex items-center justify-center text-[#767575] font-headline font-bold text-xs uppercase tracking-widest">
-                                Brak ukończonych serii dla wybranej maszyny.
+                            <div id="strengthChartEmpty" class="hidden absolute inset-0 flex items-center justify-center text-[#767575] font-headline font-bold text-xs uppercase tracking-widest text-center px-4">
+                                Brak ćwiczeń ze zmianą ciężaru w tym filtrze.
                             </div>
                         </div>
                     </div>
-                </div>
-            {% endif %}
+                {% else %}
+                    <div class="bg-[#111111] border border-white/10 p-10 text-center">
+                        <span class="font-headline font-bold text-xs text-[#767575] uppercase tracking-widest">
+                            Wykres odblokuje się po ukończeniu min. 2 sesji na tej samej maszynie.
+                        </span>
+                    </div>
+                {% endif %}
+            </div>
 
             <!-- SEKCJA 3: REJESTR MAKSYMÓW -->
             <div>
