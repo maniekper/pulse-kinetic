@@ -633,14 +633,19 @@
                             return;
                         }
 
-                        const activeInput = block.querySelector(".weight-input");
+                        const activeInput =
+                            block.querySelector(
+                                ".set-row.kinetic-stripe .weight-input",
+                            ) || block.querySelector(".weight-input");
                         if (!activeInput || activeInput.value === "") {
                             previewEl.textContent = `${userWeight} kg`;
                             previewEl.classList.remove("text-error-container");
                             return;
                         }
 
-                        const entered = parseFloat(activeInput.value);
+                        const entered = parseFloat(
+                            String(activeInput.value).replace(",", "."),
+                        );
                         if (Number.isNaN(entered)) {
                             previewEl.textContent = "—";
                             return;

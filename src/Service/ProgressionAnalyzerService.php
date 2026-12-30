@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Entity\Machine;
 use App\Entity\WorkoutSet;
 
 class ProgressionAnalyzerService
@@ -14,6 +15,11 @@ class ProgressionAnalyzerService
         $reps = (int) $currentSet->getReps();
         $machine = $currentSet->getMachine();
         $user = $currentSet->getWorkoutSession()->getUser();
+
+        $isAssisted = $machine->getLoadType() === Machine::LOAD_ASSISTED;
+        $userBodyWeight = (method_exists($user, 'getWeight') && $user->getWeight())
+            ? (float) $user->getWeight()
+            : null;
 
         $increment = $this->resolveEffectiveIncrement($user, $machine, $weight);
         $safeIncrement = $increment > 0 ? $increment : 2.5;
@@ -35,90 +41,142 @@ class ProgressionAnalyzerService
         if ($reps > $targetReps) {
             $extraReps = $reps - $targetReps;
 
-            // Przy +1 oraz +2 powtórzeniach ponad cel ZAWSZE dokładamy tylko 1 najmniejszy krok.
-            // Przeliczanie na większy skok (2 lub 3 kroki) uruchamiamy dopiero od +3 powtórzeń zapasu.
-            if ($extraReps <= 2) {
-                $nextWeight = $weight + $safeIncrement;
+            if ($isAssisted) {
+                // Progres na asyście = redukcja ciężaru odciążającego (mniej asysty = trudniej).
+                // Ograniczamy krok i liczbę skoków, aby nie wyzerować stosu w jednej serii.
+                $assistedStep = min($safeIncrement, 10.0);
+                $steps = $extraReps >= 5 ? 2 : 1;
+
+                $rawNextWeight = $weight - ($steps * $assistedStep);
+                $nextWeight = max(0.0, round($rawNextWeight, 2));
+                $actualDelta = round($weight - $nextWeight, 2);
+
+                if ($actualDelta <= 0.0) {
+                    $message = sprintf(
+                        'Zapas powtórzeń (%d/%d) przy 0.0 kg asysty. Utrzymaj pełny ciężar ciała.',
+                        $reps,
+                        $targetReps
+                    );
+                } else {
+                    $message = sprintf(
+                        'Zapas powtórzeń (+%d powt.: %d/%d). Zmniejszamy asystę o %.1f kg → %.1f kg (większy realny ciężar).',
+                        $extraReps,
+                        $reps,
+                        $targetReps,
+                        $actualDelta,
+                        $nextWeight
+                    );
+                }
             } else {
-                $baseSteps = match (true) {
-                    $extraReps >= 5 => 3,
-                    default => 2, // 3 lub 4 powtórzenia ponad cel
-                };
+                if ($extraReps <= 2) {
+                    $nextWeight = round($weight + $safeIncrement, 2);
+                    $message = sprintf(
+                        'Lekki zapas (+%d powt.: %d/%d). Dokładamy minimalny krok +%.1f kg → %.1f kg.',
+                        $extraReps,
+                        $reps,
+                        $targetReps,
+                        $safeIncrement,
+                        $nextWeight
+                    );
+                } else {
+                    $baseSteps = match (true) {
+                        $extraReps >= 5 => 3,
+                        default => 2, // 3 lub 4 powtórzenia ponad cel
+                    };
 
-                $maxSteps = match (true) {
-                    $isCutOrTone => 2,
-                    $isStrength => 2,
-                    default => 3, // masa / hipertrofia
-                };
+                    $maxSteps = match (true) {
+                        $isCutOrTone => 2,
+                        $isStrength => 2,
+                        default => 3, // masa / hipertrofia
+                    };
 
-                $stepsToAdd = min($baseSteps, $maxSteps);
-                $rawNextWeight = $weight + ($stepsToAdd * $safeIncrement);
+                    $stepsToAdd = min($baseSteps, $maxSteps);
+                    $rawNextWeight = $weight + ($stepsToAdd * $safeIncrement);
 
-                // Bezpiecznik 1RM służy wyłącznie do ograniczenia zbyt dużego skoku, nigdy do jego zawyżania
-                $estimated1Rm = $weight * (1 + ($reps / 30));
-                $maxSafeRatio = match (true) {
-                    $isCutOrTone => $isCompound ? 0.80 : 0.75,
-                    $isStrength => $isCompound ? 0.85 : 0.78,
-                    default => $isCompound ? 0.85 : 0.80,
-                };
+                    // Bezpiecznik 1RM służy wyłącznie do ograniczenia zbyt dużego skoku, nigdy do jego zawyżania
+                    $estimated1Rm = $weight * (1 + ($reps / 30));
+                    $maxSafeRatio = match (true) {
+                        $isCutOrTone => $isCompound ? 0.80 : 0.75,
+                        $isStrength => $isCompound ? 0.85 : 0.78,
+                        default => $isCompound ? 0.85 : 0.80,
+                    };
 
-                $safeCap = $estimated1Rm * $maxSafeRatio;
-                $cappedWeight = min($rawNextWeight, max($weight + $safeIncrement, $safeCap));
+                    $safeCap = $estimated1Rm * $maxSafeRatio;
+                    $cappedWeight = min($rawNextWeight, max($weight + $safeIncrement, $safeCap));
 
-                $nextWeight = round($cappedWeight / $safeIncrement) * $safeIncrement;
-                if ($nextWeight <= $weight) {
-                    $nextWeight = $weight + $safeIncrement;
+                    $nextWeight = round($cappedWeight / $safeIncrement) * $safeIncrement;
+                    if ($nextWeight <= $weight) {
+                        $nextWeight = $weight + $safeIncrement;
+                    }
+                    $nextWeight = round($nextWeight, 2);
+
+                    $message = sprintf(
+                        'Duży zapas (+%d powt.: %d/%d). Przeliczamy obciążenie na %.1f kg (krok: %.1f kg).',
+                        $extraReps,
+                        $reps,
+                        $targetReps,
+                        $nextWeight,
+                        $safeIncrement
+                    );
                 }
             }
-
-            $nextWeight = round($nextWeight, 2);
+        } elseif ($reps === $targetReps) {
+            $nextWeight = round($weight, 2);
             $restSeconds = $baseRest;
-
-            $message = $extraReps <= 2
+            $message = $isAssisted
                 ? sprintf(
-                    'Lekki zapas (+%d powt.: %d/%d). Dokładamy minimalny krok +%.1f kg → %.1f kg.',
-                    $extraReps,
+                    'Cel osiągnięty (%d/%d). Zostań przy asyście %.1f kg, utrwal ten wynik i zregeneruj siły.',
                     $reps,
                     $targetReps,
-                    $safeIncrement,
                     $nextWeight
                 )
                 : sprintf(
-                    'Duży zapas (+%d powt.: %d/%d). Przeliczamy obciążenie na %.1f kg (krok: %.1f kg).',
-                    $extraReps,
+                    'Cel osiągnięty (%d/%d). Zostań przy %.1f kg, utrwal ten wynik i zregeneruj siły.',
                     $reps,
                     $targetReps,
-                    $nextWeight,
-                    $safeIncrement
+                    $nextWeight
                 );
-        } elseif ($reps === $targetReps) {
-            $nextWeight = $weight;
-            $restSeconds = $baseRest;
-            $message = sprintf(
-                'Cel osiągnięty (%d/%d). Zostań przy %.1f kg, utrwal ten wynik i zregeneruj siły.',
-                $reps,
-                $targetReps,
-                $nextWeight
-            );
         } else {
             $shortfall = $targetReps - $reps;
             if ($shortfall <= 2) {
-                $nextWeight = $weight;
+                $nextWeight = round($weight, 2);
                 // Inteligentny bufor 30 sekund przy minimalnym braku powtórzeń
                 $restSeconds = $baseRest + 30;
-                $message = sprintf(
-                    'Ciężka walka (%d/%d). Dorzucamy ekstra 30s oddechu. Zostań przy %.1f kg i spróbuj dociągnąć.',
-                    $reps,
-                    $targetReps,
-                    $weight
-                );
+                $message = $isAssisted
+                    ? sprintf(
+                        'Ciężka walka (%d/%d). Dorzucamy ekstra 30s oddechu. Zostań przy asyście %.1f kg i spróbuj dociągnąć.',
+                        $reps,
+                        $targetReps,
+                        $weight
+                    )
+                    : sprintf(
+                        'Ciężka walka (%d/%d). Dorzucamy ekstra 30s oddechu. Zostań przy %.1f kg i spróbuj dociągnąć.',
+                        $reps,
+                        $targetReps,
+                        $weight
+                    );
             } else {
-                $nextWeight = max(0, round($weight - $safeIncrement, 2));
                 $restSeconds = $baseRest + 15;
-                $message = sprintf(
-                    'Spadek mocy. Zmniejszamy ciężar do %.1f kg i dajemy chwilę na złapanie oddechu.',
-                    $nextWeight
-                );
+
+                if ($isAssisted) {
+                    // Brak powtórzeń na asyście = zwiększamy odciążenie (ułatwiamy)
+                    $rawNextWeight = $weight + $safeIncrement;
+                    if ($userBodyWeight !== null && $userBodyWeight > 0) {
+                        $maxAssistance = max(0.0, round($userBodyWeight - $safeIncrement, 2));
+                        $rawNextWeight = min($rawNextWeight, $maxAssistance);
+                    }
+                    $nextWeight = max(0.0, round($rawNextWeight, 2));
+                    $message = sprintf(
+                        'Spadek mocy. Zwiększamy asystę do %.1f kg i dajemy chwilę na złapanie oddechu.',
+                        $nextWeight
+                    );
+                } else {
+                    $nextWeight = max(0.0, round($weight - $safeIncrement, 2));
+                    $message = sprintf(
+                        'Spadek mocy. Zmniejszamy ciężar do %.1f kg i dajemy chwilę na złapanie oddechu.',
+                        $nextWeight
+                    );
+                }
             }
         }
 
@@ -134,6 +192,8 @@ class ProgressionAnalyzerService
         $nameLower = mb_strtolower((string) ($machine->getName() ?? ''));
         $categoryLower = mb_strtolower((string) (method_exists($machine, 'getCategory') ? ($machine->getCategory() ?? '') : ''));
         $haystack = $nameLower . ' ' . $categoryLower;
+
+        $isAssisted = method_exists($machine, 'getLoadType') && $machine->getLoadType() === Machine::LOAD_ASSISTED;
 
         $isPlateLoaded = false;
         $plateKeywords = ['sztang', 'barbell', 'gryf', 'krążk', 'krazk', 'talerz', 'plate', 'smith'];
@@ -152,8 +212,11 @@ class ProgressionAnalyzerService
 
         if (isset($userSteps[$machineKey]) && (float) $userSteps[$machineKey] > 0) {
             $learnedStep = (float) $userSteps[$machineKey];
-            // Na sztandze / wolnym ciężarze nie traktujemy dużego skoku rozgrzewkowego (np. +10 kg) jako najmniejszego kroku
-            if (!$isPlateLoaded || $learnedStep <= 5.0) {
+            if ($isAssisted) {
+                if ($learnedStep <= 10.0) {
+                    return $learnedStep;
+                }
+            } elseif (!$isPlateLoaded || $learnedStep <= 5.0) {
                 return $learnedStep;
             }
         }
@@ -205,7 +268,6 @@ class ProgressionAnalyzerService
             }
         }
 
-        // Domyślny standard dla ciężkich maszyn ze stosem
         return 5.0;
     }
 }

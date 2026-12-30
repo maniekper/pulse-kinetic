@@ -1,22 +1,45 @@
+/* ==========================================================================
+   1. FONTY I IKONY (Google Fonts)
+   ========================================================================== */
 @import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700;900&family=Manrope:wght@300;400;500;600;700;800&display=swap");
 @import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap");
 
+/* ==========================================================================
+   2. DYREKTYWY TAILWIND CSS
+   ========================================================================== */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   3. ZMIENNE MOTYWU (fallbacki)
+   Używane, gdy konkretny widok nie nadpisuje ich inline w layoucie.
+   ========================================================================== */
+:root {
+    --theme-main: #d4ff00;
+    --theme-dim: #b3d900;
+    --theme-text: #111111;
+    --theme-shadow: rgba(212, 255, 0, 0.25);
+}
+
+/* ==========================================================================
+   4. WARSTWA BAZOWA (@layer base)
+   Globalne ustawienia dokumentu, typografii i resetowanie stylów formularzy.
+   ========================================================================== */
 @layer base {
+    /* Blokada poziomego przewijania na małych ekranach */
     html,
     body {
         max-width: 100%;
         overflow-x: hidden;
     }
 
+    /* Domyślne kolory tła, tekstu, fontu oraz zaznaczenia */
     body {
         @apply bg-surface text-on-surface font-body selection:bg-primary-container selection:text-on-primary-container;
     }
 
-    /* Naprawa autouzupełniania przeglądarki w Dark Mode */
+    /* Naprawa białego tła autouzupełniania przeglądarki w Dark Mode */
     input:-webkit-autofill,
     input:-webkit-autofill:hover,
     input:-webkit-autofill:focus,
@@ -26,12 +49,13 @@
         transition: background-color 5000s ease-in-out 0s;
     }
 
+    /* Usunięcie domyślnej obwódki focus z pól tekstowych */
     input:focus {
         outline: none !important;
         box-shadow: none !important;
     }
 
-    /* Usuwamy natywne strzałki w przeglądarce dla inputów liczbowych */
+    /* Usunięcie natywnych strzałek w polach typu number (Chrome/Safari/Edge/Firefox) */
     input[type="number"]::-webkit-inner-spin-button,
     input[type="number"]::-webkit-outer-spin-button {
         -webkit-appearance: none;
@@ -42,17 +66,12 @@
     }
 }
 
+/* ==========================================================================
+   5. KOMPONENTY APLIKACJI (@layer components)
+   Wielokrotnego użytku bloki UI spójne ze stylem Pulse Kinetic.
+   ========================================================================== */
 @layer components {
-    /* Style dla tekstów w wierszach ćwiczeń */
-    .kinetic-ex-value {
-        @apply font-headline font-black text-base md:text-xl leading-none;
-        color: var(--theme-main);
-    }
-    .kinetic-ex-label {
-        @apply font-label text-[10px] md:text-xs text-[#767575] uppercase tracking-widest;
-    }
-
-    /* Style layoutu, teł i głównych komponentów aplikacji */
+    /* --- 5.1. Layout i tła --- */
     .kinetic-bg-container {
         @apply flex-1 overflow-y-auto p-6 lg:p-12 relative bg-[#0e0e0e];
     }
@@ -60,7 +79,7 @@
         @apply absolute inset-0 z-0 bg-gradient-to-b from-[#0e0e0e] to-[#111111] pointer-events-none;
     }
 
-    /* Masywny Górny Nagłówek */
+    /* --- 5.2. Główny nagłówek widoku --- */
     .kinetic-main-header {
         @apply flex justify-between items-end mb-12 border-b border-white/5 pb-6 relative z-10;
     }
@@ -75,15 +94,13 @@
         @apply font-headline font-bold text-[10px] text-[#767575] uppercase tracking-widest mt-3;
     }
 
-    /* Standardowy panel operacyjny */
+    /* --- 5.3. Panele operacyjne i tytuły sekcji --- */
     .kinetic-panel {
         @apply bg-[#141414] border border-white/10 p-6 transition-colors shadow-sm;
     }
     .kinetic-panel:hover {
         border-color: var(--theme-shadow);
     }
-
-    /* Podtytuły sekcji */
     .kinetic-section-title-wrap {
         @apply flex items-center gap-4 pl-3;
         border-left: 4px solid var(--theme-main);
@@ -91,21 +108,76 @@
     .kinetic-section-title {
         @apply font-headline font-bold text-lg uppercase tracking-tight text-white;
     }
+
+    /* --- 5.4. Wartości i etykiety w wierszach ćwiczeń --- */
+    .kinetic-ex-value {
+        @apply font-headline font-black text-base md:text-xl leading-none;
+        color: var(--theme-main);
+    }
+    .kinetic-ex-label {
+        @apply font-label text-[10px] md:text-xs text-[#767575] uppercase tracking-widest;
+    }
+
+    /* --- 5.5. Suwak celu wagi w profilu (.pk-slider) --- */
+    /* Pasek suwaka (wypełnienie dynamiczne ustawiane w assets/js/profile.js) */
+    .pk-slider {
+        -webkit-appearance: none;
+        appearance: none;
+        height: 6px;
+        background: #262626;
+        outline: none;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    /* Uchwyt suwaka — Chrome / Safari / Edge */
+    .pk-slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 18px;
+        height: 22px;
+        background: var(--theme-main, #d4ff00);
+        border: 1px solid #111111;
+        cursor: pointer;
+        box-shadow: 0 0 0 2px var(--theme-shadow, rgba(212, 255, 0, 0.2));
+    }
+    /* Tor suwaka — Firefox */
+    .pk-slider::-moz-range-track {
+        height: 6px;
+        background: #262626;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    /* Uchwyt suwaka — Firefox */
+    .pk-slider::-moz-range-thumb {
+        width: 18px;
+        height: 22px;
+        background: var(--theme-main, #d4ff00);
+        border: 1px solid #111111;
+        border-radius: 0;
+        cursor: pointer;
+        box-shadow: 0 0 0 2px var(--theme-shadow, rgba(212, 255, 0, 0.2));
+    }
 }
 
+/* ==========================================================================
+   6. KLASY NARZĘDZIOWE (@layer utilities)
+   Krótkie modyfikatory wizualne i pomocnicze.
+   ========================================================================== */
 @layer utilities {
+    /* Poświata w kolorze aktywnego motywu */
     .theme-glow {
         box-shadow: 0 0 20px var(--theme-shadow);
     }
+    /* Obrót ikon (np. strzałek w dropdownach) */
     .rotate-180 {
         transform: rotate(180deg);
     }
+    /* Pozycjonowanie znaku wodnego w tle kart */
     .watermark-pos {
         right: -20px;
         bottom: -30px;
         opacity: 0.05;
         z-index: 0;
     }
+    /* Pionowy pasek akcentu z lewej strony kontenera */
     .kinetic-stripe::before {
         content: "";
         position: absolute;
@@ -115,9 +187,11 @@
         width: 4px;
         background-color: var(--theme-main);
     }
+    /* Skośne ścięcie paska postępu */
     .sheared-progress {
         clip-path: polygon(0 0, 100% 0, 98% 100%, 0% 100%);
     }
+    /* Ukrycie paska przewijania przy zachowaniu scrollowania */
     .hide-scrollbar::-webkit-scrollbar {
         display: none;
     }
@@ -127,6 +201,10 @@
     }
 }
 
+/* ==========================================================================
+   7. IKONY I DROBNE ANIMACJE
+   ========================================================================== */
+/* Konfiguracja fontu ikon Material Symbols */
 .material-symbols-outlined {
     font-variation-settings:
         "FILL" 0,
@@ -136,11 +214,24 @@
     vertical-align: middle;
 }
 
+/* Płynne wygaszanie/pojawianie bloków ćwiczeń */
 .exercise-block {
     transition: opacity 0.3s ease;
 }
 
-/* --- MAPA CIAŁA (SVG) --- */
+/* ==========================================================================
+   8. ANATOMICZNA MAPA CIAŁA (SVG)
+   Style aktywacji mięśni oraz wizualizacji progresu w przeglądzie cyklu.
+   ========================================================================== */
+
+/* --- 8.1. Warstwa bazowa sylwetki --- */
+#layer-base path {
+    fill: #2d2d30;
+    stroke: #3f3f46;
+    stroke-width: 2px;
+}
+
+/* --- 8.2. Domyślny stan grup mięśniowych --- */
 .muscle-group {
     fill: #444444 !important;
     stroke: #222222 !important;
@@ -151,96 +242,13 @@
         filter 0.3s ease;
 }
 
+/* --- 8.3. Aktywacja mięśni dla pojedynczego ćwiczenia --- */
 .muscle-active-primary {
     fill: var(--theme-main) !important;
     stroke: var(--theme-main) !important;
     filter: drop-shadow(0 0 8px var(--theme-shadow));
 }
-
 .muscle-active-secondary {
     fill: var(--theme-shadow) !important;
     stroke: var(--theme-main) !important;
-}
-
-/* --- CIENIOWANIE PROGRESU PARTII NA MAPIE SVG (PRZEGLĄD CYKLU) --- */
-#cycleAnatomyMap .muscle-group {
-    cursor: pointer;
-}
-
-#cycleAnatomyMap .muscle-group:hover {
-    filter: brightness(1.2);
-}
-
-.muscle-group.muscle-progress-strong {
-    fill: #22c55e !important;
-    stroke: #4ade80 !important;
-    filter: drop-shadow(0 0 6px rgba(34, 197, 94, 0.45));
-}
-
-.muscle-group.muscle-progress-moderate {
-    fill: #38bdf8 !important;
-    stroke: #7dd3fc !important;
-    filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.35));
-}
-
-.muscle-group.muscle-progress-stagnant {
-    fill: #f59e0b !important;
-    stroke: #fbbf24 !important;
-    filter: drop-shadow(0 0 5px rgba(245, 158, 11, 0.45));
-}
-
-.muscle-group.muscle-progress-low {
-    fill: #ef4444 !important;
-    stroke: #f87171 !important;
-    filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.45));
-}
-
-.muscle-group.muscle-progress-none {
-    fill: #3f3f46 !important;
-    stroke: #27272a !important;
-}
-
-.muscle-group.muscle-progress-selected {
-    stroke: #ffffff !important;
-    stroke-width: 1.75px !important;
-    filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.7));
-}
-
-#layer-base path {
-    fill: #2d2d30;
-    stroke: #3f3f46;
-    stroke-width: 2px;
-}
-/* Suwak celu wagi w profilu */
-.pk-slider {
-    -webkit-appearance: none;
-    appearance: none;
-    height: 6px;
-    background: #262626;
-    outline: none;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-}
-.pk-slider::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 18px;
-    height: 22px;
-    background: var(--theme-main, #d4ff00);
-    border: 1px solid #111111;
-    cursor: pointer;
-    box-shadow: 0 0 0 2px var(--theme-shadow, rgba(212, 255, 0, 0.2));
-}
-.pk-slider::-moz-range-track {
-    height: 6px;
-    background: #262626;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-}
-.pk-slider::-moz-range-thumb {
-    width: 18px;
-    height: 22px;
-    background: var(--theme-main, #d4ff00);
-    border: 1px solid #111111;
-    border-radius: 0;
-    cursor: pointer;
-    box-shadow: 0 0 0 2px var(--theme-shadow, rgba(212, 255, 0, 0.2));
 }

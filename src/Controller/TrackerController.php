@@ -222,14 +222,28 @@ class TrackerController extends AbstractController
     }
 
     #[Route('/tracker/finish/{id}', name: 'app_tracker_finish', methods: ['POST'])]
-    public function finish(WorkoutSession $session, EntityManagerInterface $em): Response
-    {
+    public function finish(
+        WorkoutSession $session,
+        EntityManagerInterface $em,
+        \App\Service\LoadCalculatorService $loadCalculator
+    ): Response {
         $session->setEndedAt(new \DateTime());
 
-        $totalTonnage = 0;
+        /** @var User|null $user */
+        $user = $session->getUser();
+        $userBodyWeight = ($user && method_exists($user, 'getWeight') && $user->getWeight())
+            ? (float) $user->getWeight()
+            : null;
+
+        $totalTonnage = 0.0;
         foreach ($session->getWorkoutSets() as $set) {
             if ($set->isCompleted()) {
-                $totalTonnage += ($set->getWeight() * $set->getReps());
+                $totalTonnage += $loadCalculator->calculateSetVolume(
+                    $set->getMachine(),
+                    (float) $set->getWeight(),
+                    (int) $set->getReps(),
+                    $userBodyWeight
+                );
             }
         }
         $session->setTotalTonnage($totalTonnage);
