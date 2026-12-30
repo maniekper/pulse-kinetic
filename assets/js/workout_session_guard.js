@@ -10,6 +10,7 @@
     const lastActiveKey = "pk_last_active_workout_session";
 
     let isFinishing = false;
+    let hasRestored = false;
 
     function readDraft() {
         try {
@@ -42,9 +43,10 @@
         } catch (_) {}
     }
 
-    function buildPayload(sets, restEndsAt = null) {
+    function buildPayload(sets, restEndsAt = null, startedAt = null) {
         return {
             sessionId,
+            startedAt,
             updatedAt: Date.now(),
             restEndsAt,
             sets,
@@ -59,19 +61,42 @@
         cleanupStaleDrafts();
     }
 
-    // 1. Scalanie przy wejściu: jeśli szkic w localStorage jest nowszy niż DB, podmień i wyślij sync
-    const draft = readDraft();
-    if (draft && Number(draft.updatedAt || 0) > dbUpdatedAt) {
+    // 1. Scalanie przy wejściu — także po DOMContentLoaded, żeby nie zgubić zdarzenia przed podpięciem tracker.js
+    const initialDraft = readDraft();
+    window.__pkLastDraft = initialDraft;
+
+    function emitRestoreIfNeeded() {
+        if (hasRestored) return;
+        const draft = readDraft() || window.__pkLastDraft;
+        if (!draft) return;
+
+        const hasActiveRest = Number(draft.restEndsAt || 0) > Date.now();
+        const isNewerThanDb = Number(draft.updatedAt || 0) >= dbUpdatedAt;
+
+        if (!isNewerThanDb && !hasActiveRest) return;
+
+        hasRestored = true;
         window.dispatchEvent(
             new CustomEvent("pk:restore-draft", { detail: draft }),
         );
-        syncNow(draft, false);
+
+        if (Number(draft.updatedAt || 0) > dbUpdatedAt) {
+            syncNow(draft, false);
+        }
     }
 
-    // 2. Zapis lokalny wywoływany przez Twój kod przy każdej zmianie serii/timera
-    window.pkSaveWorkoutDraft = (sets, restEndsAt = null) => {
-        const payload = buildPayload(sets, restEndsAt);
+    emitRestoreIfNeeded();
+    document.addEventListener("DOMContentLoaded", emitRestoreIfNeeded, {
+        once: true,
+    });
+
+    // 2. Zapis lokalny wywoływany przez tracker.js przy każdej zmianie serii/timera
+    window.pkSaveWorkoutDraft = (sets, restEndsAt = null, startedAt = null) => {
+        const existing = readDraft();
+        const resolvedStartedAt = startedAt ?? existing?.startedAt ?? null;
+        const payload = buildPayload(sets, restEndsAt, resolvedStartedAt);
         writeDraft(payload);
+        window.__pkLastDraft = payload;
         return payload;
     };
 
@@ -80,6 +105,7 @@
         isFinishing = true;
         try {
             localStorage.removeItem(storageKey);
+            delete window.__pkLastDraft;
             if (localStorage.getItem(lastActiveKey) === String(sessionId)) {
                 localStorage.removeItem(lastActiveKey);
             }

@@ -16,6 +16,47 @@ let wakeLockSentinel = null;
 const KG_TO_LBS = 2.2046226218;
 const LBS_TO_KG = 0.45359237;
 
+function getServerStartedAtMs() {
+    const mainEl = document.getElementById("workout-session-app");
+    if (!mainEl) return 0;
+    const raw = Number(mainEl.dataset.startedAt || 0);
+    return Number.isFinite(raw) && raw > 0 ? raw : 0;
+}
+
+function collectSetsDraft() {
+    return Array.from(document.querySelectorAll(".set-row")).map((row) => {
+        const setId = Number(row.getAttribute("data-set-id") || 0);
+        const isCompleted = row.classList.contains("bg-surface-container-low");
+        const weightInput = document.getElementById("weight-" + setId);
+        const repsInput = document.getElementById("reps-" + setId);
+        const completedWeightEl = row.querySelector(
+            ".completed-weight-display",
+        );
+        const completedRepsEl = !isCompleted
+            ? null
+            : row.querySelector("div:nth-child(3) > div");
+
+        const weight = isCompleted
+            ? parseFloat(
+                  completedWeightEl?.getAttribute("data-weight-kg") || "0",
+              ) || 0
+            : getWeightInKg(weightInput);
+        const reps = isCompleted
+            ? parseInt(completedRepsEl?.textContent || "0", 10) || 0
+            : parseInt(repsInput?.value || "0", 10) || 0;
+
+        return { setId, isCompleted, weight, reps };
+    });
+}
+
+function persistWorkoutDraft() {
+    if (typeof window.pkSaveWorkoutDraft !== "function") return;
+    const restEndsAt = restEndTimestamp > Date.now() ? restEndTimestamp : null;
+    const startMs =
+        workoutStartTimestamp || getServerStartedAtMs() || Date.now();
+    window.pkSaveWorkoutDraft(collectSetsDraft(), restEndsAt, startMs);
+}
+
 /**
  * Zwraca masę ciała użytkownika (w KG) z atrybutu data-user-weight na <main>,
  * lub null, jeśli nie jest ustawiona.
@@ -850,12 +891,16 @@ function syncGlobalTimerFromClock() {
 }
 
 function startGlobalTimer() {
+    const serverStart = getServerStartedAtMs();
     if (!workoutStartTimestamp) {
-        workoutStartTimestamp = Date.now();
+        workoutStartTimestamp = serverStart > 0 ? serverStart : Date.now();
+    } else if (serverStart > 0) {
+        workoutStartTimestamp = Math.min(workoutStartTimestamp, serverStart);
     }
     clearInterval(globalTimerInterval);
     syncGlobalTimerFromClock();
     globalTimerInterval = setInterval(syncGlobalTimerFromClock, 500);
+    persistWorkoutDraft();
 }
 
 function showStartRestButton() {
@@ -918,6 +963,7 @@ function syncRestFromClock() {
 
         isMobileRestMinimized = false;
         hideMobileCoachBox();
+        persistWorkoutDraft();
     }
 }
 
@@ -955,6 +1001,7 @@ function startRestTimer(duration) {
 
     syncRestFromClock();
     restInterval = setInterval(syncRestFromClock, 250);
+    persistWorkoutDraft();
 }
 
 function updateRestDisplay() {
@@ -1034,6 +1081,7 @@ window.skipRestTime = function () {
     } catch (e) {}
 
     showStartRestButton();
+    persistWorkoutDraft();
 };
 
 function syncSequentialSetLocks() {
@@ -1318,6 +1366,7 @@ window.saveSet = function (setId, btnElement) {
                 currentVolume += effectiveWeight * repsNum;
                 updateStats();
                 showExercise(currentExIndex);
+                persistWorkoutDraft();
 
                 if (completedSets >= totalSets) {
                     setTimeout(() => {
@@ -1399,6 +1448,9 @@ window.closeCustomConfirm = function () {
 window.submitWorkoutForm = function () {
     isIntentionalExit = true;
     releaseScreenWakeLock();
+    if (typeof window.pkClearWorkoutDraft === "function") {
+        window.pkClearWorkoutDraft();
+    }
 
     const finishUrlEl = document.getElementById("trackerFinishUrl");
     const finishAction = finishUrlEl
@@ -1442,8 +1494,54 @@ function goToNextIncompleteExercise() {
     }
 }
 
+function restoreRestFromDraft(draft) {
+    if (!draft) return;
+
+    const serverStart = getServerStartedAtMs();
+    const draftStart = Number(draft.startedAt || 0);
+    if (draftStart > 0) {
+        workoutStartTimestamp =
+            serverStart > 0 ? Math.min(serverStart, draftStart) : draftStart;
+    } else if (serverStart > 0) {
+        workoutStartTimestamp = serverStart;
+    }
+
+    if (timerRunning) {
+        syncGlobalTimerFromClock();
+    }
+
+    const savedRestEndsAt = Number(draft.restEndsAt || 0);
+    if (savedRestEndsAt > Date.now()) {
+        const remainingSec = Math.ceil((savedRestEndsAt - Date.now()) / 1000);
+        const targetEl = document.getElementById("targetRestTimeData");
+        const baseRest = targetEl
+            ? parseInt(targetEl.getAttribute("data-time") || "0", 10)
+            : 0;
+
+        maxRestSeconds = Math.max(remainingSec, baseRest || remainingSec);
+
+        const startBtn = document.getElementById("startRestBtn");
+        const timerView = document.getElementById("timerView");
+        if (startBtn) startBtn.classList.add("hidden");
+        if (timerView) timerView.classList.remove("hidden");
+
+        startRestTimer(remainingSec);
+    } else if (savedRestEndsAt > 0) {
+        window.skipRestTime();
+    }
+}
+
+window.addEventListener("pk:restore-draft", (event) => {
+    restoreRestFromDraft(event.detail);
+});
+
 document.addEventListener("DOMContentLoaded", () => {
     lockPortraitOrientation();
+
+    const serverStart = getServerStartedAtMs();
+    if (serverStart > 0) {
+        workoutStartTimestamp = serverStart;
+    }
 
     recalculateInitialStats();
     updateStats();
@@ -1462,6 +1560,10 @@ document.addEventListener("DOMContentLoaded", () => {
         requestScreenWakeLock();
     }
 
+    if (window.__pkLastDraft && restEndTimestamp <= 0) {
+        restoreRestFromDraft(window.__pkLastDraft);
+    }
+
     const ensureWakeLockOnInteraction = () => {
         if (timerRunning && (!wakeLockSentinel || wakeLockSentinel.released)) {
             requestScreenWakeLock();
@@ -1475,14 +1577,16 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) {
-            if (timerRunning) {
-                requestScreenWakeLock();
-                syncGlobalTimerFromClock();
-            }
-            if (restEndTimestamp > 0) {
-                syncRestFromClock();
-            }
+        if (document.hidden) {
+            persistWorkoutDraft();
+            return;
+        }
+        if (timerRunning) {
+            requestScreenWakeLock();
+            syncGlobalTimerFromClock();
+        }
+        if (restEndTimestamp > 0) {
+            syncRestFromClock();
         }
     });
 
@@ -1551,6 +1655,7 @@ document.addEventListener("DOMContentLoaded", () => {
             releaseScreenWakeLock();
             return;
         }
+        persistWorkoutDraft();
         e.preventDefault();
         e.returnValue = "";
     });
