@@ -15,6 +15,7 @@ class CycleReviewService
     public function __construct(
         private MuscleRepository $muscleRepository,
         private EntityManagerInterface $entityManager,
+        private LoadCalculatorService $loadCalculator,
     ) {}
 
     /**
@@ -27,22 +28,42 @@ class CycleReviewService
     {
         $muscles = $this->muscleRepository->findAll();
 
-        $sessions = $this->entityManager->getRepository(WorkoutSession::class)->findBy(
-            ['user' => $user],
-            ['startedAt' => 'ASC']
-        );
+        // Pobieramy sesje należące do danego planu wraz z seriami (bez N+1)
+        $sessions = $this->entityManager->createQuery(
+            'SELECT s, ws, m
+             FROM App\Entity\WorkoutSession s
+             LEFT JOIN s.workoutSets ws
+             LEFT JOIN ws.machine m
+             WHERE s.user = :user
+               AND s.workoutPlan = :plan
+             ORDER BY s.startedAt ASC, ws.loggedAt ASC'
+        )
+            ->setParameter('user', $user)
+            ->setParameter('plan', $plan)
+            ->getResult();
 
-        $planExerciseIds = [];
-        foreach ($plan->getWorkoutExercises() as $ex) {
-            if ($ex->getId() !== null) {
-                $planExerciseIds[$ex->getId()] = true;
-            }
+        // Fallback tylko wtedy, gdy ten plan nie ma jeszcze żadnych sesji
+        if (empty($sessions)) {
+            $sessions = $this->entityManager->createQuery(
+                'SELECT s, ws, m
+                 FROM App\Entity\WorkoutSession s
+                 LEFT JOIN s.workoutSets ws
+                 LEFT JOIN ws.machine m
+                 WHERE s.user = :user
+                 ORDER BY s.startedAt ASC, ws.loggedAt ASC'
+            )
+                ->setParameter('user', $user)
+                ->getResult();
         }
 
-        // Zbieramy ukończone serie powiązane z tym planem (lub sesjami użytkownika)
+        $userBodyWeight = (method_exists($user, 'getWeight') && $user->getWeight())
+            ? (float) $user->getWeight()
+            : null;
+
         $relevantSets = [];
         $sessionSeries = []; // [sessionId => ['label' => ..., 'maxWeight' => ..., 'volume' => ...]]
 
+        /** @var WorkoutSession $session */
         foreach ($sessions as $session) {
             $sessionId = $session->getId() ?? spl_object_id($session);
             $sessionDate = $session->getStartedAt()?->format('d.m') ?? ('Sesja #' . $sessionId);
@@ -52,9 +73,20 @@ class CycleReviewService
                     continue;
                 }
 
+                $machine = $set->getMachine();
                 $weight = (float) ($set->getWeight() ?? 0);
                 $reps = (int) ($set->getReps() ?? 0);
-                if ($weight <= 0 || $reps <= 0) {
+                if (!$machine || $weight < 0 || $reps <= 0) {
+                    continue;
+                }
+
+                $effectiveWeight = $this->loadCalculator->calculateEffectiveWeight(
+                    $machine,
+                    $weight,
+                    $userBodyWeight
+                );
+
+                if ($effectiveWeight <= 0.0) {
                     continue;
                 }
 
@@ -67,11 +99,15 @@ class CycleReviewService
                         'volume' => 0.0,
                     ];
                 }
+
                 $sessionSeries[$sessionId]['maxWeight'] = max(
                     $sessionSeries[$sessionId]['maxWeight'],
-                    $weight
+                    $effectiveWeight
                 );
-                $sessionSeries[$sessionId]['volume'] += round($weight * $reps, 2);
+                $sessionSeries[$sessionId]['volume'] += round(
+                    $this->loadCalculator->calculateSetVolume($machine, $weight, $reps, $userBodyWeight),
+                    2
+                );
             }
         }
 
@@ -91,7 +127,7 @@ class CycleReviewService
                 fn(WorkoutSet $s) => $this->setTargetsMuscle($s, $muscleName)
             ));
 
-            $progressPct = $this->calculateMuscleProgressPct($matchingSets);
+            $progressPct = $this->calculateMuscleProgressPct($matchingSets, $userBodyWeight);
             $shadeLevel = $this->resolveShadeLevel($progressPct, count($matchingSets));
 
             if ($shadeLevel === 'low' || $shadeLevel === 'stagnant') {
@@ -164,10 +200,10 @@ class CycleReviewService
     }
 
     /**
-     * Porównuje szacowany 1RM (wzór Epleya) z pierwszej połowy cyklu do drugiej połowy cyklu.
+     * Porównuje szacowany 1RM (wzór Epleya na ciężarze efektywnym) z pierwszej połowy cyklu do drugiej połowy cyklu.
      * @param WorkoutSet[] $sets
      */
-    private function calculateMuscleProgressPct(array $sets): float
+    private function calculateMuscleProgressPct(array $sets, ?float $userBodyWeight): float
     {
         if (count($sets) < 2) {
             return 0.0;
@@ -177,8 +213,8 @@ class CycleReviewService
         $firstHalf = array_slice($sets, 0, max(1, $half));
         $secondHalf = array_slice($sets, max(1, $half));
 
-        $avgFirst = $this->averageEstimated1Rm($firstHalf);
-        $avgSecond = $this->averageEstimated1Rm($secondHalf);
+        $avgFirst = $this->averageEstimated1Rm($firstHalf, $userBodyWeight);
+        $avgSecond = $this->averageEstimated1Rm($secondHalf, $userBodyWeight);
 
         if ($avgFirst <= 0.0) {
             return 0.0;
@@ -190,20 +226,37 @@ class CycleReviewService
     /**
      * @param WorkoutSet[] $sets
      */
-    private function averageEstimated1Rm(array $sets): float
+    private function averageEstimated1Rm(array $sets, ?float $userBodyWeight): float
     {
         if (empty($sets)) {
             return 0.0;
         }
 
         $sum = 0.0;
+        $counted = 0;
+
         foreach ($sets as $set) {
-            $w = (float) ($set->getWeight() ?? 0);
+            $machine = $set->getMachine();
+            if (!$machine) {
+                continue;
+            }
+
+            $w = $this->loadCalculator->calculateEffectiveWeight(
+                $machine,
+                (float) ($set->getWeight() ?? 0),
+                $userBodyWeight
+            );
             $r = (int) ($set->getReps() ?? 0);
+
+            if ($w <= 0.0 || $r <= 0) {
+                continue;
+            }
+
             $sum += $w * (1.0 + ($r / 30.0));
+            $counted++;
         }
 
-        return $sum / count($sets);
+        return $counted > 0 ? $sum / $counted : 0.0;
     }
 
     private function resolveShadeLevel(float $progressPct, int $setsCount): string

@@ -3,6 +3,7 @@
 namespace App\Service;
 
 use App\Entity\Machine;
+use App\Entity\User;
 use App\Entity\WorkoutSet;
 
 class ProgressionAnalyzerService
@@ -31,7 +32,6 @@ class ProgressionAnalyzerService
         $isStrength = str_contains($goalName, 'sił')
             || str_contains($goalName, 'sil');
 
-        // Pobieramy bazowy czas odpoczynku z bazy danych
         $targets = $this->calculator->calculateTargets($user, $machine);
         $baseRest = $targets['restSeconds'];
 
@@ -42,12 +42,22 @@ class ProgressionAnalyzerService
             $extraReps = $reps - $targetReps;
 
             if ($isAssisted) {
-                // Progres na asyście = redukcja ciężaru odciążającego (mniej asysty = trudniej).
-                // Ograniczamy krok i liczbę skoków, aby nie wyzerować stosu w jednej serii.
-                $assistedStep = min($safeIncrement, 10.0);
-                $steps = $extraReps >= 5 ? 2 : 1;
+                // Progres na asyście = stopniowa redukcja ciężaru odciążającego.
+                // Twardy limit kroku: max 5 kg oraz max 25% bieżącej asysty (z wyjątkiem końcówki <= 5 kg).
+                $assistedStep = min($safeIncrement, 5.0);
+                if ($weight > 10.0) {
+                    $maxAllowedDrop = max(2.5, round($weight * 0.25, 1));
+                    $assistedStep = min($assistedStep, $maxAllowedDrop);
+                }
 
-                $rawNextWeight = $weight - ($steps * $assistedStep);
+                $steps = $extraReps >= 5 ? 2 : 1;
+                $rawDrop = $steps * $assistedStep;
+
+                if ($weight > 10.0) {
+                    $rawDrop = min($rawDrop, 5.0);
+                }
+
+                $rawNextWeight = $weight - $rawDrop;
                 $nextWeight = max(0.0, round($rawNextWeight, 2));
                 $actualDelta = round($weight - $nextWeight, 2);
 
@@ -81,19 +91,18 @@ class ProgressionAnalyzerService
                 } else {
                     $baseSteps = match (true) {
                         $extraReps >= 5 => 3,
-                        default => 2, // 3 lub 4 powtórzenia ponad cel
+                        default => 2,
                     };
 
                     $maxSteps = match (true) {
                         $isCutOrTone => 2,
                         $isStrength => 2,
-                        default => 3, // masa / hipertrofia
+                        default => 3,
                     };
 
                     $stepsToAdd = min($baseSteps, $maxSteps);
                     $rawNextWeight = $weight + ($stepsToAdd * $safeIncrement);
 
-                    // Bezpiecznik 1RM służy wyłącznie do ograniczenia zbyt dużego skoku, nigdy do jego zawyżania
                     $estimated1Rm = $weight * (1 + ($reps / 30));
                     $maxSafeRatio = match (true) {
                         $isCutOrTone => $isCompound ? 0.80 : 0.75,
@@ -140,7 +149,6 @@ class ProgressionAnalyzerService
             $shortfall = $targetReps - $reps;
             if ($shortfall <= 2) {
                 $nextWeight = round($weight, 2);
-                // Inteligentny bufor 30 sekund przy minimalnym braku powtórzeń
                 $restSeconds = $baseRest + 30;
                 $message = $isAssisted
                     ? sprintf(
@@ -159,10 +167,10 @@ class ProgressionAnalyzerService
                 $restSeconds = $baseRest + 15;
 
                 if ($isAssisted) {
-                    // Brak powtórzeń na asyście = zwiększamy odciążenie (ułatwiamy)
-                    $rawNextWeight = $weight + $safeIncrement;
+                    $assistedStep = min($safeIncrement, 5.0);
+                    $rawNextWeight = $weight + $assistedStep;
                     if ($userBodyWeight !== null && $userBodyWeight > 0) {
-                        $maxAssistance = max(0.0, round($userBodyWeight - $safeIncrement, 2));
+                        $maxAssistance = max(0.0, round($userBodyWeight - $assistedStep, 2));
                         $rawNextWeight = min($rawNextWeight, $maxAssistance);
                     }
                     $nextWeight = max(0.0, round($rawNextWeight, 2));
@@ -187,13 +195,13 @@ class ProgressionAnalyzerService
         ];
     }
 
-    private function resolveEffectiveIncrement(object $user, object $machine, float $currentWeightKg): float
+    private function resolveEffectiveIncrement(User $user, Machine $machine, float $currentWeightKg): float
     {
         $nameLower = mb_strtolower((string) ($machine->getName() ?? ''));
         $categoryLower = mb_strtolower((string) (method_exists($machine, 'getCategory') ? ($machine->getCategory() ?? '') : ''));
         $haystack = $nameLower . ' ' . $categoryLower;
 
-        $isAssisted = method_exists($machine, 'getLoadType') && $machine->getLoadType() === Machine::LOAD_ASSISTED;
+        $isAssisted = $machine->getLoadType() === Machine::LOAD_ASSISTED;
 
         $isPlateLoaded = false;
         $plateKeywords = ['sztang', 'barbell', 'gryf', 'krążk', 'krazk', 'talerz', 'plate', 'smith'];
@@ -213,7 +221,7 @@ class ProgressionAnalyzerService
         if (isset($userSteps[$machineKey]) && (float) $userSteps[$machineKey] > 0) {
             $learnedStep = (float) $userSteps[$machineKey];
             if ($isAssisted) {
-                if ($learnedStep <= 10.0) {
+                if ($learnedStep <= 5.0) {
                     return $learnedStep;
                 }
             } elseif (!$isPlateLoaded || $learnedStep <= 5.0) {
@@ -246,7 +254,7 @@ class ProgressionAnalyzerService
         // 5. Maszyny ze stosem (selectorized)
         $configuredStep = (float) ($machine->getIncrementStep() ?? 0);
         if ($configuredStep > 0 && $configuredStep !== 2.5) {
-            return $configuredStep;
+            return $isAssisted ? min($configuredStep, 5.0) : $configuredStep;
         }
 
         $smallStackKeywords = [

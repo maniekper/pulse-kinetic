@@ -55,15 +55,19 @@ class AchievementController extends AbstractController
         ]);
     }
     #[Route('/achievements/strength-data/{id}', name: 'app_achievements_strength_data', methods: ['GET'])]
-    public function strengthData(Machine $machine, EntityManagerInterface $em): JsonResponse
-    {
+    public function strengthData(
+        Machine $machine,
+        EntityManagerInterface $em,
+        \App\Service\EstimatedProgressionCalculatorService $estimatedProgression
+    ): JsonResponse {
+        /** @var \App\Entity\User|null $user */
         $user = $this->getUser();
         if (!$user) {
             return new JsonResponse(['error' => 'Unauthorized'], 401);
         }
 
         $sets = $em->createQuery(
-            'SELECT ws
+            'SELECT ws, s
              FROM App\Entity\WorkoutSet ws
              JOIN ws.workoutSession s
              WHERE s.user = :user
@@ -71,55 +75,72 @@ class AchievementController extends AbstractController
                AND ws.isCompleted = true
                AND ws.weight > 0
                AND ws.reps > 0
-             ORDER BY ws.loggedAt ASC'
+             ORDER BY s.startedAt ASC, ws.loggedAt ASC'
         )
             ->setParameter('user', $user)
             ->setParameter('machine', $machine)
             ->getResult();
 
+        $userBodyWeight = (method_exists($user, 'getWeight') && $user->getWeight())
+            ? (float) $user->getWeight()
+            : null;
+
         $grouped = [];
+        $sessionCounter = 0;
 
         /** @var WorkoutSet $set */
         foreach ($sets as $set) {
-            $dateKey = $set->getLoggedAt()->format('Y-m-d');
+            $session = $set->getWorkoutSession();
+            $sessionKey = $session ? 's_' . $session->getId() : 'd_' . $set->getLoggedAt()->format('Y-m-d');
             $weight = (float) $set->getWeight();
             $reps = (int) $set->getReps();
 
-            // Wzór Epleya na szacowane 1RM (dla 1 powtórzenia to po prostu ciężar)
-            $oneRm = $reps === 1 ? $weight : round($weight * (1 + $reps / 30), 1);
+            $displayWeight = $estimatedProgression->resolveDisplayWeight($machine, $weight, $userBodyWeight);
+            $oneRm = $reps === 1 ? $displayWeight : round($displayWeight * (1 + $reps / 30), 1);
 
-            if (!isset($grouped[$dateKey])) {
-                $grouped[$dateKey] = [
-                    'label' => $set->getLoggedAt()->format('d.m.Y'),
+            if (!isset($grouped[$sessionKey])) {
+                $sessionCounter++;
+                $dateObj = $session?->getStartedAt() ?? $set->getLoggedAt();
+                $dateStr = $dateObj->format('d.m.Y');
+
+                $grouped[$sessionKey] = [
+                    'sessionNumber' => $sessionCounter,
+                    'date' => $dateStr,
+                    'label' => sprintf('S%d · %s', $sessionCounter, $dateStr),
                     'oneRm' => $oneRm,
-                    'maxWeight' => $weight,
-                    'tonnage' => $weight * $reps,
+                    'maxWeight' => $displayWeight,
                 ];
             } else {
-                $grouped[$dateKey]['oneRm'] = max($grouped[$dateKey]['oneRm'], $oneRm);
-                $grouped[$dateKey]['maxWeight'] = max($grouped[$dateKey]['maxWeight'], $weight);
-                $grouped[$dateKey]['tonnage'] += ($weight * $reps);
+                $grouped[$sessionKey]['oneRm'] = max($grouped[$sessionKey]['oneRm'], $oneRm);
+                $grouped[$sessionKey]['maxWeight'] = max($grouped[$sessionKey]['maxWeight'], $displayWeight);
             }
         }
 
         $labels = [];
+        $dates = [];
+        $sessionNumbers = [];
         $oneRmData = [];
         $maxWeightData = [];
-        $tonnageData = [];
 
-        foreach ($grouped as $day) {
-            $labels[] = $day['label'];
-            $oneRmData[] = round($day['oneRm'], 1);
-            $maxWeightData[] = round($day['maxWeight'], 1);
-            $tonnageData[] = round($day['tonnage'], 1);
+        foreach ($grouped as $entry) {
+            $labels[] = $entry['label'];
+            $dates[] = $entry['date'];
+            $sessionNumbers[] = $entry['sessionNumber'];
+            $oneRmData[] = round($entry['oneRm'], 1);
+            $maxWeightData[] = round($entry['maxWeight'], 1);
         }
 
         return new JsonResponse([
             'machine' => $machine->getName(),
+            'isAssisted' => $machine->getLoadType() === Machine::LOAD_ASSISTED,
+            'sessionCount' => count($labels),
+            'sessionNumbers' => $sessionNumbers,
+            'dates' => $dates,
             'labels' => $labels,
             'oneRm' => $oneRmData,
             'maxWeight' => $maxWeightData,
-            'tonnage' => $tonnageData,
+            'estimatedOneRm' => $estimatedProgression->calculateTrajectory($user, $machine, $oneRmData, 'oneRm'),
+            'estimatedMaxWeight' => $estimatedProgression->calculateTrajectory($user, $machine, $maxWeightData, 'maxWeight'),
         ]);
     }
 }

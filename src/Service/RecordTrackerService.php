@@ -9,40 +9,60 @@ use Doctrine\ORM\EntityManagerInterface;
 class RecordTrackerService
 {
     public function __construct(
-        private EntityManagerInterface $em
+        private EntityManagerInterface $em,
+        private LoadCalculatorService $loadCalculator,
     ) {}
 
     public function checkAndSaveRecord(WorkoutSet $set): ?MachineRecord
     {
         $user = $set->getWorkoutSession()->getUser();
         $machine = $set->getMachine();
-        
+
+        if (!$user || !$machine) {
+            return null;
+        }
+
+        $userBodyWeight = (method_exists($user, 'getWeight') && $user->getWeight())
+            ? (float) $user->getWeight()
+            : null;
+
+        $effectiveWeight = round(
+            $this->loadCalculator->calculateEffectiveWeight(
+                $machine,
+                (float) $set->getWeight(),
+                $userBodyWeight
+            ),
+            2
+        );
+
+        $reps = (int) $set->getReps();
+        if ($effectiveWeight <= 0.0 || $reps <= 0) {
+            return null;
+        }
+
         $recordRepo = $this->em->getRepository(MachineRecord::class);
         $record = $recordRepo->findOneBy([
             'user' => $user,
-            'machine' => $machine
+            'machine' => $machine,
         ]);
 
         $isNewRecord = false;
 
-        // Jeśli nie ma jeszcze rekordu, tworzymy pierwszy
         if (!$record) {
             $record = new MachineRecord();
             $record->setUser($user);
             $record->setMachine($machine);
-            $record->setMaxWeight($set->getWeight());
-            $record->setMaxRepsAtMaxWeight($set->getReps());
+            $record->setMaxWeight($effectiveWeight);
+            $record->setMaxRepsAtMaxWeight($reps);
             $record->setAchievedAt(new \DateTime());
             $isNewRecord = true;
         } else {
-            // Jeśli rekord istnieje, sprawdzamy czy nowy jest lepszy
-            $currentMax = $record->getMaxWeight();
-            $currentReps = $record->getMaxRepsAtMaxWeight();
+            $currentMax = (float) $record->getMaxWeight();
+            $currentReps = (int) $record->getMaxRepsAtMaxWeight();
 
-            // Pobicie rekordu: większy ciężar LUB ten sam ciężar, ale więcej powtórzeń
-            if ($set->getWeight() > $currentMax || ($set->getWeight() == $currentMax && $set->getReps() > $currentReps)) {
-                $record->setMaxWeight($set->getWeight());
-                $record->setMaxRepsAtMaxWeight($set->getReps());
+            if ($effectiveWeight > $currentMax || ($effectiveWeight == $currentMax && $reps > $currentReps)) {
+                $record->setMaxWeight($effectiveWeight);
+                $record->setMaxRepsAtMaxWeight($reps);
                 $record->setAchievedAt(new \DateTime());
                 $isNewRecord = true;
             }

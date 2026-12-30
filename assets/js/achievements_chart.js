@@ -17,9 +17,20 @@ document.addEventListener("DOMContentLoaded", () => {
     let activeMetric = "oneRm";
 
     const metricConfig = {
-        oneRm: { label: "Szacowane 1RM (kg)", unit: "kg" },
-        maxWeight: { label: "Max ciężar w sesji (kg)", unit: "kg" },
-        tonnage: { label: "Tonaż ćwiczenia (kg)", unit: "kg" },
+        oneRm: {
+            actualKey: "oneRm",
+            estimatedKey: "estimatedOneRm",
+            actualLabel: "Bieżący 1RM (kg)",
+            estimatedLabel: "Szacowany 1RM (kg)",
+            unit: "kg",
+        },
+        maxWeight: {
+            actualKey: "maxWeight",
+            estimatedKey: "estimatedMaxWeight",
+            actualLabel: "Bieżący ciężar w sesji (kg)",
+            estimatedLabel: "Szacowany ciężar w sesji (kg)",
+            unit: "kg",
+        },
     };
 
     const getThemeColor = () => {
@@ -42,16 +53,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const updateDateAxisSummary = () => {
         if (!dateAxisBar || !latestDateLabel) return;
-        const labels = currentData?.labels || [];
-        if (labels.length === 0) {
+        const dates = currentData?.dates || currentData?.labels || [];
+        const sessionCount = Number(
+            currentData?.sessionCount || dates.length || 0,
+        );
+
+        if (dates.length === 0) {
             dateAxisBar.classList.add("hidden");
             return;
         }
         dateAxisBar.classList.remove("hidden");
-        const firstDate = labels[0];
-        const lastDate = labels[labels.length - 1];
-        latestDateLabel.textContent =
-            labels.length > 1 ? `${firstDate} — ${lastDate}` : lastDate;
+        const firstDate = dates[0];
+        const lastDate = dates[dates.length - 1];
+        const rangeText =
+            dates.length > 1 ? `${firstDate} — ${lastDate}` : firstDate;
+        latestDateLabel.textContent = `${sessionCount} ${sessionCount === 1 ? "SESJA" : "SESJI"} · ${rangeText}`;
     };
 
     const renderChart = () => {
@@ -75,8 +91,9 @@ document.addEventListener("DOMContentLoaded", () => {
         updateDateAxisSummary();
 
         const color = getThemeColor();
-        const cfg = metricConfig[activeMetric];
-        const values = currentData[activeMetric] || [];
+        const cfg = metricConfig[activeMetric] || metricConfig.oneRm;
+        const actualValues = currentData[cfg.actualKey] || [];
+        const estimatedValues = currentData[cfg.estimatedKey] || [];
 
         if (chartInstance) {
             chartInstance.destroy();
@@ -84,7 +101,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const ctx = canvas.getContext("2d");
         const gradient = ctx.createLinearGradient(0, 0, 0, 300);
-        gradient.addColorStop(0, hexToRgba(color, 0.25));
+        gradient.addColorStop(0, hexToRgba(color, 0.3));
         gradient.addColorStop(1, hexToRgba(color, 0.0));
 
         chartInstance = new Chart(ctx, {
@@ -93,18 +110,35 @@ document.addEventListener("DOMContentLoaded", () => {
                 labels: currentData.labels,
                 datasets: [
                     {
-                        label: cfg.label,
-                        data: values,
+                        label: cfg.actualLabel,
+                        data: actualValues,
                         borderColor: color,
                         backgroundColor: gradient,
-                        borderWidth: 2.5,
-                        pointBackgroundColor: "#111111",
-                        pointBorderColor: color,
+                        borderWidth: 3.5,
+                        pointBackgroundColor: color,
+                        pointBorderColor: "#111111",
                         pointBorderWidth: 2,
-                        pointRadius: 4,
-                        pointHoverRadius: 6,
+                        pointRadius: 5,
+                        pointHoverRadius: 7,
                         fill: true,
                         tension: 0.25,
+                        order: 1,
+                    },
+                    {
+                        label: cfg.estimatedLabel,
+                        data: estimatedValues,
+                        borderColor: "#ef4444",
+                        backgroundColor: "rgba(239, 68, 68, 0.08)",
+                        borderWidth: 2,
+                        borderDash: [6, 5],
+                        pointBackgroundColor: "#111111",
+                        pointBorderColor: "#ef4444",
+                        pointBorderWidth: 2,
+                        pointRadius: 3.5,
+                        pointHoverRadius: 5,
+                        fill: false,
+                        tension: 0.2,
+                        order: 2,
                     },
                 ],
             },
@@ -127,23 +161,23 @@ document.addEventListener("DOMContentLoaded", () => {
                         callbacks: {
                             title: (items) => {
                                 const label = items[0]?.label || "";
-                                return label ? `Data treningu: ${label}` : "";
+                                return label ? `Sesja: ${label}` : "";
                             },
                             label: (context) =>
-                                ` ${cfg.label}: ${context.parsed.y} ${cfg.unit}`,
+                                ` ${context.dataset.label}: ${context.parsed.y} ${cfg.unit}`,
                         },
                     },
                 },
                 scales: {
                     x: {
-                        grid: { color: "rgba(255,255,255,0.05)" },
+                        grid: { color: "rgba(255,255,255,0.06)" },
                         border: {
                             display: true,
                             color: "rgba(255,255,255,0.22)",
                             width: 1.5,
                         },
                         ticks: {
-                            color: "#b0b0b0",
+                            color: "#d4d4d4",
                             font: {
                                 family: "Space Grotesk, sans-serif",
                                 weight: "700",
@@ -152,7 +186,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         },
                         title: {
                             display: true,
-                            text: "DATA TRENINGU",
+                            text: "SESJE TRENINGOWE (NR · DATA)",
                             color: "#9e9e9e",
                             font: {
                                 family: "Space Grotesk, sans-serif",
@@ -233,7 +267,6 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
-    // Załaduj wykres dla pierwszej maszyny od razu po wejściu
     if (select.value) {
         loadMachineData(select.value);
     }
