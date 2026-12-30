@@ -156,6 +156,14 @@
                             </div>
                             <span id="strengthLatestDateLabel" class="font-headline font-bold text-primary-container"></span>
                         </div>
+
+                        <!-- Kontener na wykres -->
+                        <div class="relative h-72 md:h-80 w-full">
+                            <canvas id="strengthChart"></canvas>
+                            <div id="strengthChartEmpty" class="hidden absolute inset-0 flex items-center justify-center text-[#767575] font-headline font-bold text-xs uppercase tracking-widest">
+                                Brak ukończonych serii dla wybranej maszyny.
+                            </div>
+                        </div>
                     </div>
                 </div>
             {% endif %}
