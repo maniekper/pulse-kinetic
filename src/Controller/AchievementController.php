@@ -43,7 +43,7 @@ class AchievementController extends AbstractController
             ['maxWeight' => 'DESC']
         );
 
-        // 3. Maszyny do wykresu: tylko >= 2 sesje + informacja czy ciężar się zmienił
+        // 3. Maszyny do wykresu (min. 2 sesje) + progres do rejestru maksymów
         $userBodyWeight = (method_exists($user, 'getWeight') && $user->getWeight())
             ? (float) $user->getWeight()
             : null;
@@ -93,23 +93,34 @@ class AchievementController extends AbstractController
         }
 
         $chartMachines = [];
-        foreach ($byMachine as $entry) {
+        $progressByMachine = [];
+
+        foreach ($byMachine as $mId => $entry) {
             $sessionWeights = array_values($entry['sessions']);
             $sessionsCount = count($sessionWeights);
+            $first = (float) ($sessionWeights[0] ?? 0.0);
+            $last = (float) ($sessionWeights[$sessionsCount - 1] ?? 0.0);
+            $delta = $sessionsCount >= 2 ? round($last - $first, 1) : 0.0;
+            $progressPct = ($sessionsCount >= 2 && $first > 0.0)
+                ? round(($delta / $first) * 100, 1)
+                : 0.0;
+
+            $progressByMachine[$mId] = [
+                'sessionsCount' => $sessionsCount,
+                'delta' => $delta,
+                'progressPct' => $progressPct,
+            ];
+
             if ($sessionsCount < 2) {
                 continue;
             }
-
-            $first = (float) $sessionWeights[0];
-            $last = (float) $sessionWeights[$sessionsCount - 1];
-            $delta = round($last - $first, 1);
-            $hasChanged = abs($delta) >= 0.5;
 
             $chartMachines[] = [
                 'machine' => $entry['machine'],
                 'sessionsCount' => $sessionsCount,
                 'delta' => $delta,
-                'hasChanged' => $hasChanged,
+                'progressPct' => $progressPct,
+                'hasChanged' => abs($delta) >= 0.5,
             ];
         }
 
@@ -118,6 +129,31 @@ class AchievementController extends AbstractController
                 return $b['hasChanged'] <=> $a['hasChanged'];
             }
             return strcasecmp((string) $a['machine']->getName(), (string) $b['machine']->getName());
+        });
+
+        $recordItems = [];
+        foreach ($records as $record) {
+            $mId = $record->getMachine()?->getId();
+            $meta = ($mId !== null && isset($progressByMachine[$mId]))
+                ? $progressByMachine[$mId]
+                : ['sessionsCount' => 0, 'delta' => 0.0, 'progressPct' => 0.0];
+
+            $recordItems[] = [
+                'record' => $record,
+                'sessionsCount' => $meta['sessionsCount'],
+                'delta' => $meta['delta'],
+                'progressPct' => $meta['progressPct'],
+            ];
+        }
+
+        usort($recordItems, static function (array $a, array $b): int {
+            if ($a['progressPct'] !== $b['progressPct']) {
+                return $b['progressPct'] <=> $a['progressPct'];
+            }
+            if ($a['delta'] !== $b['delta']) {
+                return $b['delta'] <=> $a['delta'];
+            }
+            return ((float) $b['record']->getMaxWeight()) <=> ((float) $a['record']->getMaxWeight());
         });
 
         // 4. Aktywny plan
@@ -130,6 +166,7 @@ class AchievementController extends AbstractController
             'totalSessions' => $totalSessions,
             'lifetimeTonnage' => $lifetimeTonnage,
             'records' => $records,
+            'recordItems' => $recordItems,
             'chartMachines' => $chartMachines,
             'plan' => $plan,
         ]);
