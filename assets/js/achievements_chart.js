@@ -287,3 +287,46 @@ document.addEventListener("DOMContentLoaded", () => {
     updateFilterButtons();
     applySelectFilter();
 });
+
+document.addEventListener("DOMContentLoaded", () => {
+    const recordLimitBtns = document.querySelectorAll(".records-limit-btn");
+    const recordRows = document.querySelectorAll("[data-record-row]");
+
+    if (recordLimitBtns.length === 0 || recordRows.length === 0) {
+        return;
+    }
+
+    const activeClasses = [
+        "bg-primary-container",
+        "text-[#111111]",
+        "border-primary-container",
+        "font-black",
+    ];
+    const inactiveClasses = [
+        "bg-[#1a1a1a]",
+        "text-[#767575]",
+        "border-white/10",
+        "font-bold",
+    ];
+
+    const applyRecordsLimit = (limit) => {
+        recordRows.forEach((row) => {
+            const idx = Number(row.dataset.recordIndex || 0);
+            row.classList.toggle("hidden", idx > limit);
+        });
+
+        recordLimitBtns.forEach((btn) => {
+            const isActive = Number(btn.dataset.recordsLimit) === limit;
+            btn.classList.remove(...activeClasses, ...inactiveClasses);
+            btn.classList.add(...(isActive ? activeClasses : inactiveClasses));
+        });
+    };
+
+    recordLimitBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+            applyRecordsLimit(Number(btn.dataset.recordsLimit || 3));
+        });
+    });
+
+    applyRecordsLimit(3);
+});
