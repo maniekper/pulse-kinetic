@@ -29,7 +29,8 @@ class SyncMachinesCommand extends Command
     {
         $this
             ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Tylko podgląd zmian bez zapisu do bazy')
-            ->addOption('create-missing', null, InputOption::VALUE_NONE, 'Dopisz brakujące ćwiczenia z katalogu');
+            ->addOption('create-missing', null, InputOption::VALUE_NONE, 'Dopisz brakujące ćwiczenia z katalogu')
+            ->addOption('sync-content', null, InputOption::VALUE_NONE, 'Aktualizuj także opisy, wskazówki i nazwy obrazów');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -37,6 +38,7 @@ class SyncMachinesCommand extends Command
         $io = new SymfonyStyle($input, $output);
         $dryRun = (bool) $input->getOption('dry-run');
         $createMissing = (bool) $input->getOption('create-missing');
+        $syncContent = (bool) $input->getOption('sync-content');
 
         $machineRepo = $this->em->getRepository(Machine::class);
         $muscleRepo = $this->em->getRepository(Muscle::class);
@@ -52,13 +54,13 @@ class SyncMachinesCommand extends Command
         foreach (MachineCatalog::getMachines() as $data) {
             $name = (string) $data['name'];
             $machine = $machineRepo->findOneBy(['name' => $name]);
+            $prefix = (string) ($data['image_prefix'] ?? 'default_machine');
 
             if (!$machine) {
                 if (!$createMissing) {
                     continue;
                 }
 
-                $prefix = (string) ($data['image_prefix'] ?? 'default_machine');
                 $machine = new Machine();
                 $machine
                     ->setName($name)
@@ -121,6 +123,33 @@ class SyncMachinesCommand extends Command
                     $machine->setMovementPattern((string) $data['movementPattern']);
                 }
                 $changed = true;
+            }
+
+            if ($syncContent) {
+                $targetDesc = (string) ($data['description'] ?? '');
+                if ($machine->getDescription() !== $targetDesc) {
+                    if (!$dryRun) {
+                        $machine->setDescription($targetDesc);
+                    }
+                    $changed = true;
+                }
+
+                $targetTips = (string) ($data['tips'] ?? '');
+                if ($machine->getTips() !== $targetTips) {
+                    if (!$dryRun) {
+                        $machine->setTips($targetTips);
+                    }
+                    $changed = true;
+                }
+
+                $targetStart = $prefix . '_start.jpg';
+                $targetEnd = $prefix . '_end.jpg';
+                if ($machine->getImageStart() !== $targetStart || $machine->getImageEnd() !== $targetEnd) {
+                    if (!$dryRun) {
+                        $machine->setImageStart($targetStart)->setImageEnd($targetEnd);
+                    }
+                    $changed = true;
+                }
             }
 
             if ($changed) {

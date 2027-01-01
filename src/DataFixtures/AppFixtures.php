@@ -17,7 +17,6 @@ class AppFixtures extends Fixture
 
     public function load(ObjectManager $manager): void
     {
-
         $goalRepo = $manager->getRepository(Goal::class);
         $userRepo = $manager->getRepository(User::class);
         $muscleRepo = $manager->getRepository(Muscle::class);
@@ -71,7 +70,7 @@ class AppFixtures extends Fixture
             $goals[$key] = $goal;
         }
 
-        // --- 2. KONTA UŻYTKOWNIKÓW ---
+        // --- 2. KONTA UŻYTKOWNIKÓW (TYLKO DEV / POMIJANE JEŚLI ISTNIEJĄ) ---
         $usersData = [
             [
                 'email' => 'test@pulsekinetic.com',
@@ -224,7 +223,7 @@ class AppFixtures extends Fixture
             'Odwodziciele',
             'Czworogłowy uda',
             'Dwugłowy uda',
-            'Łydki'
+            'Łydki',
         ];
 
         foreach ($musclesData as $name) {
@@ -235,14 +234,6 @@ class AppFixtures extends Fixture
             }
         }
 
-        // --- ZAPIS DO BAZY ---
         $manager->flush();
-    }
-
-    public function getDependencies(): array
-    {
-        return [
-            MachineFixtures::class,
-        ];
     }
 }

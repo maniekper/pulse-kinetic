@@ -59,7 +59,7 @@ final class MachineCatalog
                 'primary' => 'Klatka piersiowa - środek',
                 'secondary' => ['Barki - przód'],
                 'image_prefix' => 'fly',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Lat Pulldown',
@@ -72,7 +72,7 @@ final class MachineCatalog
                 'primary' => 'Najszerszy grzbietu',
                 'secondary' => ['Biceps', 'Górna część pleców'],
                 'image_prefix' => 'lat_pulldown',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Rear Delt',
@@ -85,7 +85,7 @@ final class MachineCatalog
                 'primary' => 'Barki - tył',
                 'secondary' => ['Górna część pleców', 'Kaptur'],
                 'image_prefix' => 'rear_delt',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Leg Press',
@@ -98,7 +98,7 @@ final class MachineCatalog
                 'primary' => 'Czworogłowy uda',
                 'secondary' => ['Pośladki', 'Łydki'],
                 'image_prefix' => 'leg_press',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Uginanie nóg leżąc na maszynie',
@@ -111,7 +111,7 @@ final class MachineCatalog
                 'primary' => 'Tył uda (Kulszowo-goleniowe)',
                 'secondary' => ['Łydki', 'Pośladki'],
                 'image_prefix' => 'prone_leg_curl',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Wyciskanie nad głowę na maszynie siedząc (zbieżne)',
@@ -124,7 +124,7 @@ final class MachineCatalog
                 'primary' => 'Barki - przód',
                 'secondary' => ['Triceps - głowa boczna', 'Triceps - głowa przyśrodkowa', 'Klatka piersiowa - góra', 'Kaptur'],
                 'image_prefix' => 'converging_shoulder_press',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Maszyna na przywodziciele (Adductor Machine In)',
@@ -137,7 +137,7 @@ final class MachineCatalog
                 'primary' => 'Przywodziciele',
                 'secondary' => [],
                 'image_prefix' => 'adductor_machine_in',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Podciąganie z asystą (Chin Assist)',
@@ -150,7 +150,7 @@ final class MachineCatalog
                 'primary' => 'Najszerszy grzbietu',
                 'secondary' => ['Biceps', 'Górna część pleców', 'Przedramiona - zginacze (przód)', 'Prosty brzucha'],
                 'image_prefix' => 'chin_assist',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Dipy z asystą (Dip Assist)',
@@ -163,7 +163,7 @@ final class MachineCatalog
                 'primary' => 'Triceps - głowa przyśrodkowa',
                 'secondary' => ['Triceps - głowa boczna', 'Klatka piersiowa - dół', 'Barki - przód', 'Prosty brzucha'],
                 'image_prefix' => 'dip_assist',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Go Series Abdominal',
@@ -176,7 +176,7 @@ final class MachineCatalog
                 'primary' => 'Prosty brzucha',
                 'secondary' => ['Skośne brzucha'],
                 'image_prefix' => 'go_series_abdominal',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Wyciskanie na maszynie typu Chest Press',
@@ -189,7 +189,7 @@ final class MachineCatalog
                 'primary' => 'Klatka piersiowa - środek',
                 'secondary' => ['Klatka piersiowa - góra', 'Barki - przód', 'Triceps - głowa boczna', 'Triceps - głowa przyśrodkowa'],
                 'image_prefix' => 'chest_press_machine',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Prostowanie nóg na maszynie siedząc Leg Extension',
@@ -202,7 +202,7 @@ final class MachineCatalog
                 'primary' => 'Czworogłowy uda',
                 'secondary' => [],
                 'image_prefix' => 'leg_extension_machine',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Uginanie ramion na modlitewniku',
@@ -215,7 +215,7 @@ final class MachineCatalog
                 'primary' => 'Biceps',
                 'secondary' => ['Przedramiona - zginacze (przód)'],
                 'image_prefix' => 'arm_curl_preacher',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Wyciskanie sztangi na ławce poziomej',
@@ -228,7 +228,7 @@ final class MachineCatalog
                 'primary' => 'Klatka piersiowa - środek',
                 'secondary' => ['Barki - przód', 'Triceps - głowa boczna'],
                 'image_prefix' => 'flat_bench_press',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Wyciskanie sztangi na ławce skośnej dodatniej',
@@ -241,7 +241,7 @@ final class MachineCatalog
                 'primary' => 'Klatka piersiowa - góra',
                 'secondary' => ['Barki - przód', 'Triceps - głowa boczna'],
                 'image_prefix' => 'incline_bench_press',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Wyciskanie sztangi na ławce skośnej ujemnej',
@@ -254,7 +254,7 @@ final class MachineCatalog
                 'primary' => 'Klatka piersiowa - dół',
                 'secondary' => ['Barki - przód', 'Triceps - głowa boczna'],
                 'image_prefix' => 'decline_bench_press',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Wykop na maszynie do pośladków',
@@ -267,7 +267,7 @@ final class MachineCatalog
                 'primary' => 'Pośladki',
                 'secondary' => ['Tył uda (Kulszowo-goleniowe)'],
                 'image_prefix' => 'glute_machine',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Incline Lever Row',
@@ -280,7 +280,7 @@ final class MachineCatalog
                 'primary' => 'Najszerszy grzbietu',
                 'secondary' => ['Górna część pleców', 'Kaptur', 'Biceps', 'Barki - tył'],
                 'image_prefix' => 'incline_lever_row',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Wypychanie nóg na suwnicy pod kątem 45 stopni',
@@ -293,7 +293,7 @@ final class MachineCatalog
                 'primary' => 'Czworogłowy uda',
                 'secondary' => ['Pośladki', 'Tył uda (Kulszowo-goleniowe)', 'Łydki'],
                 'image_prefix' => '45_degree_leg_press',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Hack Przysiad na maszynie (Hack Squat)',
@@ -306,7 +306,7 @@ final class MachineCatalog
                 'primary' => 'Czworogłowy uda',
                 'secondary' => ['Pośladki', 'Tył uda (Kulszowo-goleniowe)', 'Łydki'],
                 'image_prefix' => 'hack_squat',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Wiosłowanie na wyciągu dolnym w siadzie',
@@ -319,7 +319,7 @@ final class MachineCatalog
                 'primary' => 'Najszerszy grzbietu',
                 'secondary' => ['Górna część pleców', 'Kaptur', 'Biceps', 'Przedramiona - zginacze (przód)'],
                 'image_prefix' => 'low_row',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Ściąganie linki wyciągu górnego w dół (Rope Triceps Pressdown)',
@@ -332,7 +332,7 @@ final class MachineCatalog
                 'primary' => 'Triceps - głowa boczna',
                 'secondary' => ['Triceps - głowa przyśrodkowa', 'Triceps - głowa długa', 'Barki - przód', 'Prosty brzucha'],
                 'image_prefix' => 'triceps_pressdown_rope',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Wiosłowanie na maszynie w siadzie (Seated Row)',
@@ -345,7 +345,7 @@ final class MachineCatalog
                 'primary' => 'Najszerszy grzbietu',
                 'secondary' => ['Górna część pleców', 'Kaptur', 'Biceps', 'Przedramiona - zginacze (przód)'],
                 'image_prefix' => 'seated_row',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Wyciskanie pionowe na maszynie (odpowiednik ławki poziomej)',
@@ -358,7 +358,7 @@ final class MachineCatalog
                 'primary' => 'Klatka piersiowa - środek',
                 'secondary' => ['Barki - przód', 'Triceps - głowa boczna', 'Triceps - głowa przyśrodkowa'],
                 'image_prefix' => 'vertical_bench_press',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Ściąganie drążka wyciągu pionowego (Lat Pulldown)',
@@ -371,7 +371,7 @@ final class MachineCatalog
                 'primary' => 'Najszerszy grzbietu',
                 'secondary' => ['Górna część pleców', 'Biceps', 'Przedramiona - zginacze (przód)'],
                 'image_prefix' => 'lat_pulldown_machine',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Wyciskanie na ławce poziomej na maszynie (Supine Bench Press)',
@@ -384,7 +384,7 @@ final class MachineCatalog
                 'primary' => 'Klatka piersiowa - środek',
                 'secondary' => ['Barki - przód', 'Triceps - głowa boczna'],
                 'image_prefix' => 'supine_bench_press_machine',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Skłony tułowia na ławce skośnej (Adjustable Ab Bench)',
@@ -397,7 +397,7 @@ final class MachineCatalog
                 'primary' => 'Prosty brzucha',
                 'secondary' => ['Skośne brzucha'],
                 'image_prefix' => 'adjustable_ab_bench',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Wyciskanie sztangi nad głowę na ławce pionowej (Shoulder Bench)',
@@ -410,7 +410,7 @@ final class MachineCatalog
                 'primary' => 'Barki - przód',
                 'secondary' => ['Triceps - głowa boczna', 'Górna część pleców', 'Kaptur'],
                 'image_prefix' => 'shoulder_bench',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Krzyżowe wznosy ramion bokiem na wyciągu dolnym',
@@ -423,7 +423,7 @@ final class MachineCatalog
                 'primary' => 'Barki - bok',
                 'secondary' => ['Górna część pleców', 'Kaptur'],
                 'image_prefix' => 'cable_crossover_lateral_raise',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Krzyżowanie linek wyciągu górnego',
@@ -436,7 +436,7 @@ final class MachineCatalog
                 'primary' => 'Klatka piersiowa - środek',
                 'secondary' => ['Barki - przód'],
                 'image_prefix' => 'cable_crossover',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Wyciskanie sztangi nad głowę stojąc',
@@ -449,7 +449,7 @@ final class MachineCatalog
                 'primary' => 'Barki - przód',
                 'secondary' => ['Triceps - głowa boczna', 'Klatka piersiowa - góra', 'Kaptur'],
                 'image_prefix' => 'barbell_overhead_press',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Martwy ciąg klasyczny',
@@ -462,7 +462,7 @@ final class MachineCatalog
                 'primary' => 'Tył uda (Kulszowo-goleniowe)',
                 'secondary' => ['Pośladki', 'Czworogłowy uda', 'Prostownik grzbietu', 'Kaptur', 'Przedramiona - zginacze (przód)'],
                 'image_prefix' => 'deadlift',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Wiosłowanie sztangą w opadzie tułowia',
@@ -475,7 +475,7 @@ final class MachineCatalog
                 'primary' => 'Najszerszy grzbietu',
                 'secondary' => ['Biceps', 'Górna część pleców', 'Kaptur', 'Przedramiona - zginacze (przód)'],
                 'image_prefix' => 'barbell_row',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Uginanie ramion z hantlami na ławce skośnej',
@@ -488,7 +488,7 @@ final class MachineCatalog
                 'primary' => 'Biceps',
                 'secondary' => ['Przedramiona - zginacze (przód)'],
                 'image_prefix' => 'incline_dumbbell_curl',
-                'incrementStep' => 1.0
+                'incrementStep' => 1.0,
             ],
             [
                 'name' => 'Uginanie młotkowe (Hammer Curl)',
@@ -501,7 +501,7 @@ final class MachineCatalog
                 'primary' => 'Biceps',
                 'secondary' => ['Przedramiona - zginacze (przód)'],
                 'image_prefix' => 'hammer_curl',
-                'incrementStep' => 1.0
+                'incrementStep' => 1.0,
             ],
             [
                 'name' => 'Uginanie ramienia w podporze (Concentration Curl)',
@@ -514,7 +514,7 @@ final class MachineCatalog
                 'primary' => 'Biceps',
                 'secondary' => ['Przedramiona - zginacze (przód)'],
                 'image_prefix' => 'concentration_curl',
-                'incrementStep' => 1.0
+                'incrementStep' => 1.0,
             ],
             [
                 'name' => 'Wyciskanie hantla zza głowy oburącz siedząc',
@@ -527,7 +527,7 @@ final class MachineCatalog
                 'primary' => 'Triceps - głowa długa',
                 'secondary' => ['Triceps - głowa boczna', 'Triceps - głowa przyśrodkowa', 'Barki - przód'],
                 'image_prefix' => 'wyciskanie_hantli_zza_glowy_oburacz_siedzac',
-                'incrementStep' => 2.0
+                'incrementStep' => 2.0,
             ],
             [
                 'name' => 'Uginanie nadgarstków ze sztangą podchwytem',
@@ -540,7 +540,7 @@ final class MachineCatalog
                 'primary' => 'Przedramiona - zginacze (przód)',
                 'secondary' => [],
                 'image_prefix' => 'barbell_wrist_curl_underhand',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Zawijanie linki na wyciągu dolnym',
@@ -553,10 +553,8 @@ final class MachineCatalog
                 'primary' => 'Przedramiona - prostowniki (tył)',
                 'secondary' => ['Przedramiona - zginacze (przód)', 'Barki - przód'],
                 'image_prefix' => 'low_cable_wrist_roller',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
-
-            // --- NOWE (Z UZUPEŁNIONYM movementPattern I loadType) ---
             [
                 'name' => 'Wyciskanie hantli na ławce skośnej dodatniej',
                 'description' => 'Wielostawowe ćwiczenie siłowe ukierunkowane na górną część klatki piersiowej, wykonywane na ławce ustawionej pod kątem dodatnim (30–45°). Ruch polega na kontrolowanym opuszczeniu hantli na wysokość górnej części klatki piersiowej z łokciami prowadzonymi pod kątem ok. 45° względem tułowia, a następnie dynamicznym wyciśnięciu ciężaru pionowo w górę do pełnego wyprostu ramion.',
@@ -568,7 +566,7 @@ final class MachineCatalog
                 'primary' => 'Klatka piersiowa - góra',
                 'secondary' => ['Barki - przód', 'Triceps - głowa boczna', 'Triceps - głowa przyśrodkowa'],
                 'image_prefix' => 'wyciskanie_hantli_na_lawce_skosnej_dodatniej',
-                'incrementStep' => 2.0
+                'incrementStep' => 2.0,
             ],
             [
                 'name' => 'Wznosy ramienia bokiem na wyciągu dolnym (Cable Lateral Raise)',
@@ -581,7 +579,7 @@ final class MachineCatalog
                 'primary' => 'Barki - bok',
                 'secondary' => ['Kaptur', 'Barki - przód'],
                 'image_prefix' => 'cable_lateral_raise',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Face Pull (Przyciąganie liny do twarzy)',
@@ -594,7 +592,7 @@ final class MachineCatalog
                 'primary' => 'Barki - tył',
                 'secondary' => ['Górna część pleców', 'Kaptur', 'Barki - bok'],
                 'image_prefix' => 'face_pull',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Rumuński martwy ciąg ze sztangą (RDL)',
@@ -607,7 +605,7 @@ final class MachineCatalog
                 'primary' => 'Tył uda (Kulszowo-goleniowe)',
                 'secondary' => ['Pośladki', 'Prostownik grzbietu', 'Przedramiona - zginacze (przód)'],
                 'image_prefix' => 'rumunski_martwy_ciag_rdl',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Wspięcia na palcach na maszynie Smitha',
@@ -620,7 +618,7 @@ final class MachineCatalog
                 'primary' => 'Łydki',
                 'secondary' => [],
                 'image_prefix' => 'smith_machine_standing_calf_raise',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Wznosy hantli bokiem',
@@ -633,7 +631,7 @@ final class MachineCatalog
                 'primary' => 'Barki - bok',
                 'secondary' => ['Barki - przód', 'Górna część pleców'],
                 'image_prefix' => 'lateral_dumbbell_raise',
-                'incrementStep' => 1.0
+                'incrementStep' => 1.0,
             ],
             [
                 'name' => 'Naprzemienne wznosy hantli przód chwytem młotkowym',
@@ -646,7 +644,7 @@ final class MachineCatalog
                 'primary' => 'Barki - przód',
                 'secondary' => ['Barki - bok', 'Klatka piersiowa - góra', 'Przedramiona - zginacze (przód)'],
                 'image_prefix' => 'alternating_dumbbell_hammer_front_raise',
-                'incrementStep' => 1.0
+                'incrementStep' => 1.0,
             ],
             [
                 'name' => 'Uginanie przedramion ze sztangą',
@@ -659,7 +657,7 @@ final class MachineCatalog
                 'primary' => 'Biceps',
                 'secondary' => ['Przedramiona - zginacze (przód)', 'Barki - przód'],
                 'image_prefix' => 'barbell_biceps_curl',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Wiosłowanie szerokim chwytem na wyciągu dolnym',
@@ -672,7 +670,7 @@ final class MachineCatalog
                 'primary' => 'Górna część pleców',
                 'secondary' => ['Najszerszy grzbietu', 'Barki - tył', 'Biceps'],
                 'image_prefix' => 'wide_grip_seated_low_cable_row',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Odwodzenie nóg na maszynie siedząc',
@@ -685,7 +683,7 @@ final class MachineCatalog
                 'primary' => 'Odwodziciele',
                 'secondary' => ['Pośladki'],
                 'image_prefix' => 'seated_hip_abduction_machine',
-                'incrementStep' => 5.0
+                'incrementStep' => 5.0,
             ],
             [
                 'name' => 'Przenoszenie sztangi za głowę leżąc',
@@ -698,7 +696,7 @@ final class MachineCatalog
                 'primary' => 'Najszerszy grzbietu',
                 'secondary' => ['Klatka piersiowa - dół', 'Klatka piersiowa - środek', 'Triceps - głowa długa'],
                 'image_prefix' => 'przenoszenie_sztangi_za_glowe_lezac',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Szrugsy ze sztangą',
@@ -711,7 +709,7 @@ final class MachineCatalog
                 'primary' => 'Kaptur',
                 'secondary' => ['Górna część pleców', 'Przedramiona - zginacze (przód)'],
                 'image_prefix' => 'szrugsy_ze_sztanga',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Podciąganie sztangi do brody',
@@ -724,7 +722,7 @@ final class MachineCatalog
                 'primary' => 'Barki - bok',
                 'secondary' => ['Barki - przód', 'Barki - tył', 'Kaptur', 'Górna część pleców', 'Biceps'],
                 'image_prefix' => 'podciaganie_sztangi_do_brody',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Przysiad ze sztangą',
@@ -737,7 +735,7 @@ final class MachineCatalog
                 'primary' => 'Czworogłowy uda',
                 'secondary' => ['Pośladki', 'Tył uda (Kulszowo-goleniowe)', 'Przywodziciele', 'Prostownik grzbietu', 'Prosty brzucha'],
                 'image_prefix' => 'przysiad_ze_sztanga',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Uginanie przedramion ze sztangą łamaną',
@@ -750,7 +748,7 @@ final class MachineCatalog
                 'primary' => 'Biceps',
                 'secondary' => ['Przedramiona - zginacze (przód)'],
                 'image_prefix' => 'uginanie_przedramion_ze_sztanga_lamana',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Wyciskanie francuskie sztangi leżąc',
@@ -763,7 +761,7 @@ final class MachineCatalog
                 'primary' => 'Triceps - głowa długa',
                 'secondary' => ['Triceps - głowa boczna', 'Triceps - głowa przyśrodkowa'],
                 'image_prefix' => 'wyciskanie_francuskie_sztangi_lezac',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Wyciskanie francuskie ze sztangą łamaną siedząc',
@@ -776,7 +774,7 @@ final class MachineCatalog
                 'primary' => 'Triceps - głowa długa',
                 'secondary' => ['Triceps - głowa boczna', 'Triceps - głowa przyśrodkowa', 'Przedramiona - prostowniki (tył)'],
                 'image_prefix' => 'wyciskanie_francuskie_ze_sztanga_lamana_siedzac',
-                'incrementStep' => 2.5
+                'incrementStep' => 2.5,
             ],
             [
                 'name' => 'Wypychanie bioder na maszynie ze stosem (Hip Thrust Machine)',
@@ -987,7 +985,7 @@ final class MachineCatalog
                 'incrementStep' => 2.5,
             ],
             [
-                'name' => 'Unoszenie nóg w zwisie / na poręczach (Captain\'s Chair Leg Raise)',
+                'name' => "Unoszenie nóg w zwisie / na poręczach (Captain's Chair Leg Raise)",
                 'description' => 'Oprzyj przedramiona na poduszkach poręczy, plecy stabilnie na oparciu i napnij korpus z neutralnym kręgosłupem, utrzymując nogi swobodnie opuszczone w pozycji wyjściowej. Unieś kolana lub wyprostowane nogi w górę poprzez zgięcie bioder oraz kontrolowane podwinięcie miednicy aż do pełnego napięcia mięśni brzucha, po czym powoli opuść kończyny do zwisu bez bujania tułowiem.',
                 'tips' => 'Inicjuj ruch lekkim podwinięciem miednicy i utrzymuj stabilne barki oparte o poręcze, unikając rozkołysania ciała oraz odrywania pleców od oparcia.',
                 'category' => 'Brzuch',
@@ -1181,8 +1179,6 @@ final class MachineCatalog
                 'image_prefix' => 'pallof_press_cable',
                 'incrementStep' => 2.5,
             ],
-
-            // --- MASZYNY CARDIO ---
             [
                 'name' => 'Bieżnia Elektryczna',
                 'description' => 'Trening biegowy na bieżni elektrycznej. Świetny sposób na poprawę wydolności tlenowej i spalanie kalorii. Utrzymuj wyprostowaną sylwetkę i patrz przed siebie.',
@@ -1193,7 +1189,7 @@ final class MachineCatalog
                 'loadType' => Machine::LOAD_STANDARD,
                 'primary' => 'Łydki',
                 'secondary' => ['Czworogłowy uda', 'Tył uda (Kulszowo-goleniowe)', 'Pośladki'],
-                'image_prefix' => 'treadmill'
+                'image_prefix' => 'treadmill',
             ],
             [
                 'name' => 'Rowerek Stacjonarny',
@@ -1205,7 +1201,7 @@ final class MachineCatalog
                 'loadType' => Machine::LOAD_STANDARD,
                 'primary' => 'Czworogłowy uda',
                 'secondary' => ['Łydki', 'Pośladki'],
-                'image_prefix' => 'stationary_bike'
+                'image_prefix' => 'stationary_bike',
             ],
             [
                 'name' => 'Orbitrek (Elliptical)',
@@ -1217,7 +1213,7 @@ final class MachineCatalog
                 'loadType' => Machine::LOAD_STANDARD,
                 'primary' => 'Pośladki',
                 'secondary' => ['Czworogłowy uda', 'Najszerszy grzbietu', 'Barki - przód'],
-                'image_prefix' => 'elliptical'
+                'image_prefix' => 'elliptical',
             ],
             [
                 'name' => 'Wiosłowanie na ergometrze / wioślarzu (Rowing Machine)',
