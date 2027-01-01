@@ -84,7 +84,13 @@ final class EstimatedProgressionCalculatorService
         float $weight,
         ?float $userBodyWeight
     ): float {
-        if ($machine->getLoadType() === Machine::LOAD_ASSISTED && $userBodyWeight !== null && $userBodyWeight > 0) {
+        $loadType = $machine->getLoadType();
+
+        if (
+            ($loadType === Machine::LOAD_ASSISTED || $loadType === Machine::LOAD_PUSHUP)
+            && $userBodyWeight !== null
+            && $userBodyWeight > 0
+        ) {
             return $this->loadCalculator->calculateEffectiveWeight($machine, $weight, $userBodyWeight);
         }
 

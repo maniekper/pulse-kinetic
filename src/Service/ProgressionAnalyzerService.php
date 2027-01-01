@@ -17,7 +17,12 @@ class ProgressionAnalyzerService
         $machine = $currentSet->getMachine();
         $user = $currentSet->getWorkoutSession()->getUser();
 
-        $isAssisted = $machine->getLoadType() === Machine::LOAD_ASSISTED;
+        $loadType = $machine->getLoadType();
+        $isAssisted = $loadType === Machine::LOAD_ASSISTED;
+        $isBodyweight = $loadType === Machine::LOAD_BODYWEIGHT;
+        $isPushup = $loadType === Machine::LOAD_PUSHUP;
+        $isPureBodyweight = ($isBodyweight || $isPushup) && $weight <= 0.0;
+
         $userBodyWeight = (method_exists($user, 'getWeight') && $user->getWeight())
             ? (float) $user->getWeight()
             : null;
@@ -77,6 +82,22 @@ class ProgressionAnalyzerService
                         $nextWeight
                     );
                 }
+            } elseif ($isPureBodyweight) {
+                // Przy masie własnej (0 kg dodatku) nie narzucamy automatycznego dokładania ciężaru.
+                $nextWeight = 0.0;
+                $message = $extraReps >= 5
+                    ? sprintf(
+                        'Duży zapas (+%d powt.: %d/%d). Trzymaj masę ciała (0.0 kg) i celuj w wyższy pułap powtórzeń lub opcjonalne dociążenie.',
+                        $extraReps,
+                        $reps,
+                        $targetReps
+                    )
+                    : sprintf(
+                        'Zapas powtórzeń (+%d powt.: %d/%d). Na masie ciała buduj progres powtórzeniami.',
+                        $extraReps,
+                        $reps,
+                        $targetReps
+                    );
             } else {
                 if ($extraReps <= 2) {
                     $nextWeight = round($weight + $safeIncrement, 2);
@@ -178,6 +199,9 @@ class ProgressionAnalyzerService
                         'Spadek mocy. Zwiększamy asystę do %.1f kg i dajemy chwilę na złapanie oddechu.',
                         $nextWeight
                     );
+                } elseif ($isPureBodyweight) {
+                    $nextWeight = 0.0;
+                    $message = 'Spadek mocy. Zostań przy masie ciała (0.0 kg) i daj chwilę na złapanie oddechu.';
                 } else {
                     $nextWeight = max(0.0, round($weight - $safeIncrement, 2));
                     $message = sprintf(

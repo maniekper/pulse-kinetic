@@ -234,11 +234,13 @@
 
                     {% set rawLoadType = sets[0].machine.loadType|default('standard') %}
                     {% set isAbBench = ('ab bench' in machineHaystack) or ('skłony tułowia' in machineHaystack) or ('brzuszk' in machineHaystack) %}
-                    {% set loadType = (rawLoadType == 'standard' and isAbBench) ? 'bodyweight' : rawLoadType %}
+                    {% set loadType = (rawLoadType == 'standard' and isAbBench) ? 'pushup' : rawLoadType %}
+                    {% set isBodyweightLike = loadType in ['bodyweight', 'pushup'] %}
 
                     {% set loadTitle = {
                         'assisted': 'Asysta na stosie (odciążenie)',
                         'bodyweight': 'Masa ciała / obciążenie dodatkowe',
+                        'pushup': 'Masa ciała (~65% masy ciała) / obciążenie dodatkowe',
                         'dumbbell_pair': 'Para hantli',
                         'unilateral': 'Ćwiczenie jednostronne',
                         'standard': 'Ciężar całkowity'
@@ -270,14 +272,12 @@
                                         </h2>
 
                                         <div class="grid grid-cols-2 sm:grid-cols-3 items-center gap-2 w-full">
-                                            <!-- LICZNIK POZOSTAŁYCH (ŚRODEK NA GÓRZE NA MOBILE, ŚRODEK W LINII NA DESKTOPIE) -->
                                             <div class="col-span-2 sm:col-span-1 sm:order-2 flex justify-center">
                                                 <span class="current-ex-label w-full sm:w-auto bg-[#131313] border border-outline-variant/20 px-3.5 py-2 font-headline font-bold text-outline text-[10px] tracking-widest uppercase text-center">
                                                     ĆWICZENIE -- Z --
                                                 </span>
                                             </div>
 
-                                            <!-- POPRZEDNIE (LEWA STRONA) -->
                                             <div class="col-span-1 sm:order-1 flex justify-start">
                                                 <button
                                                     type="button"
@@ -289,7 +289,6 @@
                                                 </button>
                                             </div>
 
-                                            <!-- NASTĘPNE (PRAWA STRONA) -->
                                             <div class="col-span-1 sm:order-3 flex justify-end">
                                                 <button
                                                     type="button"
@@ -306,12 +305,10 @@
                                     <!-- Zdjęcia Maszyny -->
                                     <div class="w-full flex flex-col gap-4 shrink-0 mb-8 max-w-4xl mx-auto">
                                         <div class="grid grid-cols-2 gap-6">
-                                            <!-- FAZA 1 -->
                                             <div class="relative bg-[#1a1a1a] border border-white/10 flex items-center justify-center overflow-hidden aspect-[4/5] shadow-xl">
                                                 <span class="absolute top-4 left-4 bg-black px-3 py-1.5 font-headline font-black text-[12px] text-white tracking-widest uppercase z-10 border border-white/20">F1</span>
                                                 <img src="{{ asset('images/machines/' ~ sets[0].machine.imageStart) }}" class="w-full h-full object-cover mix-blend-luminosity opacity-90">
                                             </div>
-                                            <!-- FAZA 2 -->
                                             <div class="relative bg-[#1a1a1a] border border-white/10 flex items-center justify-center overflow-hidden aspect-[4/5] shadow-xl">
                                                 <span class="absolute top-4 left-4 bg-black px-3 py-1.5 font-headline font-black text-[12px] text-white tracking-widest uppercase z-10 border border-white/20">F2</span>
                                                 <img src="{{ asset('images/machines/' ~ sets[0].machine.imageEnd) }}" class="w-full h-full object-cover mix-blend-luminosity opacity-90">
@@ -352,6 +349,10 @@
                                                 {% else %}
                                                     <span class="text-error-container font-bold">Brak masy ciała w profilu</span> — uzupełnij wagę, aby poprawnie liczyć odciążenie.
                                                 {% endif %}
+                                            </div>
+                                        {% elseif loadType == 'pushup' %}
+                                            <div class="pl-6 text-[11px] text-on-surface-variant leading-snug">
+                                                Wpisz <strong class="text-on-surface">obciążenie dodatkowe</strong> (np. talerz lub kamizelka). Dla samej masy ciała wpisz <strong class="text-primary-container">0</strong> (liczymy ok. 65% masy ciała + dodatek).
                                             </div>
                                         {% elseif loadType == 'bodyweight' %}
                                             <div class="pl-6 text-[11px] text-on-surface-variant leading-snug">
@@ -417,11 +418,11 @@
                                                             type="number"
                                                             step="any"
                                                             min="0"
-                                                            placeholder="{{ loadType == 'bodyweight' ? '0' : '' }}"
+                                                            placeholder="{{ isBodyweightLike ? '0' : '' }}"
                                                             id="weight-{{ set.id }}"
-                                                            data-weight-kg="{{ set.weight > 0 ? set.weight : '' }}"
+                                                            data-weight-kg="{{ set.weight > 0 ? set.weight : (isBodyweightLike ? '0' : '') }}"
                                                             class="weight-input w-full bg-transparent border-none text-center font-headline font-black text-xl focus:ring-0 text-on-surface p-0 m-0"
-                                                            value="{{ set.weight > 0 ? set.weight : (loadType == 'bodyweight' ? '0' : '') }}"
+                                                            value="{{ set.weight > 0 ? set.weight : (isBodyweightLike ? '0' : '') }}"
                                                         >
                                                         <button type="button" onclick="adjustWeightValue('weight-{{ set.id }}', 1)" class="w-8 md:w-10 bg-surface-container-highest text-outline hover:text-primary-container hover:bg-[#1a1a1a] transition-colors font-bold text-xl flex items-center justify-center shrink-0 cursor-pointer">+</button>
                                                     </div>
@@ -607,9 +608,7 @@
         {% include 'components/_tracker_footer.html.twig' %}
     </div>
 
-    <!-- Sekcja skryptów JavaScript pozostaje bez zmian -->
     <input type="hidden" id="trackerFinishUrl" value="{{ path('app_tracker_finish', {'id': session.id}) }}">
-
 {% endblock %}
 
 {% block javascripts %}

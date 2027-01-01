@@ -28,14 +28,18 @@ class WorkoutCalculatorService
             // Sprawdzamy typ mechaniki wybranej maszyny
             $isCompound = $machine->getMechanicType() === 'compound';
 
-            $repsMin = $isCompound ? $goal->getBaseCompoundRepsMin() : $goal->getBaseIsolationRepsMin();
-            $repsMax = $isCompound ? $goal->getBaseCompoundRepsMax() : $goal->getBaseIsolationRepsMax();
-            $restSeconds = $isCompound ? $goal->getRestCompoundSeconds() : $goal->getRestIsolationSeconds();
+            $repsMin = (int) ($isCompound ? $goal->getBaseCompoundRepsMin() : $goal->getBaseIsolationRepsMin());
+            $repsMax = (int) ($isCompound ? $goal->getBaseCompoundRepsMax() : $goal->getBaseIsolationRepsMax());
+            $restSeconds = (int) ($isCompound ? $goal->getRestCompoundSeconds() : $goal->getRestIsolationSeconds());
         }
 
-        // Dla ćwiczeń czysto z masą ciała lekko poszerzamy górny zakres pod progresję powtórzeniami
-        if ($loadType === Machine::LOAD_BODYWEIGHT && $repsMax < 15) {
-            $repsMax = 15;
+        // Dla ćwiczeń czysto z masą ciała poszerzamy zakres pod progresję powtórzeniami
+        if ($loadType === Machine::LOAD_BODYWEIGHT) {
+            $repsMin = max($repsMin, 8);
+            $repsMax = max($repsMax, 15);
+        } elseif ($loadType === Machine::LOAD_PUSHUP) {
+            $repsMin = max($repsMin, 10);
+            $repsMax = max($repsMax, 15);
         }
 
         return [
@@ -53,7 +57,7 @@ class WorkoutCalculatorService
     {
         return match ($loadType) {
             Machine::LOAD_ASSISTED => 'decrease_assistance',
-            Machine::LOAD_BODYWEIGHT => 'reps_first',
+            Machine::LOAD_BODYWEIGHT, Machine::LOAD_PUSHUP => 'reps_first',
             default => 'increase_weight',
         };
     }
@@ -67,6 +71,7 @@ class WorkoutCalculatorService
         return match ($machine->getLoadType()) {
             Machine::LOAD_ASSISTED => 'Asysta na stosie (odejmowane od masy ciała)',
             Machine::LOAD_BODYWEIGHT => 'Ciężar dodatkowy (0 kg = sama masa ciała)',
+            Machine::LOAD_PUSHUP => 'Ciężar dodatkowy (0 kg = ~65% masy ciała)',
             Machine::LOAD_DUMBBELL_PAIR => 'Ciężar 1 hantla (do objętości liczymy parę)',
             Machine::LOAD_UNILATERAL => 'Ciężar na 1 stronę (do objętości liczymy obie strony)',
             default => 'Ciężar całkowity',

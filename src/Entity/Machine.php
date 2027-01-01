@@ -14,6 +14,7 @@ class Machine
     public const LOAD_STANDARD = 'standard';
     public const LOAD_ASSISTED = 'assisted';
     public const LOAD_BODYWEIGHT = 'bodyweight';
+    public const LOAD_PUSHUP = 'pushup';
     public const LOAD_DUMBBELL_PAIR = 'dumbbell_pair';
     public const LOAD_UNILATERAL = 'unilateral';
 

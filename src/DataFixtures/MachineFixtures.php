@@ -403,11 +403,11 @@ class MachineFixtures extends Fixture
                 'category' => 'Brzuch',
                 'mechanicType' => 'isolation',
                 'movementPattern' => 'isolation',
-                'loadType' => Machine::LOAD_BODYWEIGHT,
+                'loadType' => Machine::LOAD_PUSHUP,
                 'primary' => 'Prosty brzucha',
                 'secondary' => ['Skośne brzucha'],
                 'image_prefix' => 'adjustable_ab_bench',
-                'incrementStep' => 5.0
+                'incrementStep' => 2.5
             ],
             [
                 'name' => 'Wyciskanie sztangi nad głowę na ławce pionowej (Shoulder Bench)',
@@ -1003,7 +1003,7 @@ class MachineFixtures extends Fixture
                 'category' => 'Brzuch',
                 'mechanicType' => 'isolation',
                 'movementPattern' => 'other',
-                'loadType' => Machine::LOAD_BODYWEIGHT,
+                'loadType' => Machine::LOAD_PUSHUP,
                 'primary' => 'Prosty brzucha',
                 'secondary' => ['Skośne brzucha', 'Przywodziciele', 'Czworogłowy uda'],
                 'image_prefix' => 'captains_chair_leg_raise',

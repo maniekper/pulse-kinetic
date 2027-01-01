@@ -15,6 +15,7 @@ let wakeLockSentinel = null;
 
 const KG_TO_LBS = 2.2046226218;
 const LBS_TO_KG = 0.45359237;
+const PUSHUP_BODYWEIGHT_RATIO = 0.65;
 
 function getServerStartedAtMs() {
     const mainEl = document.getElementById("workout-session-app");
@@ -78,6 +79,28 @@ function getBlockLoadType(block) {
     return block.getAttribute("data-load-type") || "standard";
 }
 
+function isBodyweightLikeLoadType(loadType) {
+    return loadType === "bodyweight" || loadType === "pushup";
+}
+
+/**
+ * Wpisuje domyślne 0 dla trybów bodyweight/pushup, jeśli input ciężaru jest pusty.
+ */
+function ensureBodyweightZeroDefaults() {
+    document.querySelectorAll(".exercise-block").forEach((block) => {
+        const loadType = getBlockLoadType(block);
+        if (!isBodyweightLikeLoadType(loadType)) return;
+
+        block.querySelectorAll(".weight-input").forEach((input) => {
+            if (input.disabled) return;
+            if (String(input.value || "").trim() === "") {
+                input.value = "0";
+                input.setAttribute("data-weight-kg", "0");
+            }
+        });
+    });
+}
+
 /**
  * Przelicza ciężar wpisany (w KG) na ciężar efektywny do tonażu / objętości.
  */
@@ -96,6 +119,17 @@ function calculateEffectiveWeightKg(
             return Math.max(0, userBodyWeightKg - safeWeight);
         case "bodyweight":
             return safeWeight > 0 ? safeWeight : 0;
+        case "pushup":
+            if (userBodyWeightKg && userBodyWeightKg > 0) {
+                return (
+                    Math.round(
+                        (userBodyWeightKg * PUSHUP_BODYWEIGHT_RATIO +
+                            safeWeight) *
+                            10,
+                    ) / 10
+                );
+            }
+            return safeWeight > 0 ? safeWeight : 0;
         case "dumbbell_pair":
         case "unilateral":
             return safeWeight * 2;
@@ -104,9 +138,6 @@ function calculateEffectiveWeightKg(
     }
 }
 
-/**
- * Prosi przeglądarkę o utrzymanie włączonego ekranu podczas aktywnego treningu.
- */
 async function requestScreenWakeLock() {
     if (!("wakeLock" in navigator) || document.hidden) {
         return;
@@ -123,9 +154,6 @@ async function requestScreenWakeLock() {
     } catch (e) {}
 }
 
-/**
- * Zwalnia blokadę wygaszacza ekranu po zakończeniu lub opuszczeniu treningu.
- */
 async function releaseScreenWakeLock() {
     if (wakeLockSentinel && !wakeLockSentinel.released) {
         try {
@@ -135,27 +163,17 @@ async function releaseScreenWakeLock() {
     wakeLockSentinel = null;
 }
 
-/**
- * Formatuje wartość ciężaru w KG do czytelnej postaci (bez zbędnych zer po przecinku).
- */
 function formatWeightDisplay(val) {
     const rounded = Math.round(val * 100) / 100;
     return Number.isInteger(rounded) ? String(rounded) : String(rounded);
 }
 
-/**
- * Zaokrągla wartość w LBS do pełnej liczby całkowitej (lub zadanego kroku)
- * i zwraca gotowy tekst do wyświetlenia.
- */
 function formatLbsDisplay(lbsVal, step = 1) {
     if (!Number.isFinite(lbsVal) || lbsVal <= 0) return "0";
     const rounded = Math.round(lbsVal / step) * step;
     return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
-/**
- * Formatuje ciężar podany w KG zgodnie z aktualną jednostką bloku ('kg' lub 'lbs').
- */
 function formatWeightForUnit(weightKg, unit) {
     if (!Number.isFinite(weightKg) || weightKg < 0) return "";
     if (weightKg === 0) return "0";
@@ -165,10 +183,6 @@ function formatWeightForUnit(weightKg, unit) {
     return formatWeightDisplay(weightKg);
 }
 
-/**
- * Pobiera wartość ciężaru z pola input i przelicza ją na kilogramy (KG)
- * na podstawie aktualnej jednostki wybranej w bloku ćwiczenia (KG lub LBS).
- */
 function getWeightInKg(inputEl) {
     if (!inputEl) return 0;
     const raw = parseFloat(String(inputEl.value || "").replace(",", "."));
@@ -180,9 +194,6 @@ function getWeightInKg(inputEl) {
     return Math.round(kg * 100) / 100;
 }
 
-/**
- * Formatuje liczbę sekund do postaci MM:SS.
- */
 function formatRemainingTime(totalSeconds) {
     const safeSec = Math.max(0, Math.round(totalSeconds));
     const mins = Math.floor(safeSec / 60);
@@ -190,10 +201,6 @@ function formatRemainingTime(totalSeconds) {
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-/**
- * Oblicza i wyświetla szacowany czas pozostały do ukończenia CAŁEGO treningu
- * w etykiecie obok paska postępu (#exerciseRemainingTime).
- */
 function updateExerciseRemainingTime() {
     const targetEl = document.getElementById("exerciseRemainingTime");
     if (!targetEl) return;
@@ -258,10 +265,6 @@ function updateExerciseRemainingTime() {
     targetEl.textContent = `~${formatRemainingTime(remainingTotalSeconds)} DO KOŃCA`;
 }
 
-/**
- * Próbuje przełączyć aplikację w tryb pełnoekranowy i zablokować orientację
- * pionową (portrait) na urządzeniach mobilnych.
- */
 async function lockPortraitOrientation() {
     if (window.innerWidth >= 1024) return;
     try {
@@ -282,18 +285,11 @@ async function lockPortraitOrientation() {
     } catch (e) {}
 }
 
-/**
- * Zwraca domyślny krok (w KG) dla hantli na podstawie wybranego systemu
- * ('eu_2kg' -> 2.0 kg, 'us_2_5kg' -> 2.5 kg).
- */
 function resolveDumbbellStepKg(currentWeightKg, system = "us_2_5kg") {
     const isEu = system === "eu_2kg";
     return isEu ? 2.0 : 2.5;
 }
 
-/**
- * Wyznacza efektywny krok zmiany ciężaru (w KG) dla danego bloku ćwiczenia.
- */
 function getEffectiveStepKg(block, currentWeightKg = 0) {
     if (!block) return 2.5;
 
@@ -327,9 +323,6 @@ function getEffectiveStepKg(block, currentWeightKg = 0) {
     return Number.isFinite(savedStep) && savedStep > 0 ? savedStep : 5.0;
 }
 
-/**
- * Przelicza krok zmiany ciężaru na aktualnie wyświetlaną jednostkę (KG lub LBS).
- */
 function getStepInDisplayUnit(block, currentWeightKg = 0) {
     const unit = block ? block.getAttribute("data-unit") || "kg" : "kg";
     const hasCustomStep =
@@ -355,9 +348,6 @@ function getStepInDisplayUnit(block, currentWeightKg = 0) {
         : stepKg;
 }
 
-/**
- * Przełącza jednostkę ciężaru (KG / LBS) dla wybranego ćwiczenia.
- */
 window.setExerciseUnit = function (btnEl, targetUnit) {
     const block = btnEl.closest(".exercise-block");
     if (!block) return;
@@ -391,9 +381,6 @@ window.setExerciseUnit = function (btnEl, targetUnit) {
     });
 };
 
-/**
- * Zwiększa lub zmniejsza ciężar w polu serii o wyznaczony krok (direction: 1 lub -1).
- */
 window.adjustWeightValue = function (inputId, direction) {
     const input = document.getElementById(inputId);
     if (!input || input.disabled) return;
@@ -428,10 +415,6 @@ window.adjustWeightValue = function (inputId, direction) {
     }
 };
 
-/**
- * Analizuje kolejne ciężary wpisane w seriach danego ćwiczenia i po wykryciu różnicy
- * aktualizuje krok w DOM oraz wysyła go na backend.
- */
 function detectAndSyncIncrementStep(block) {
     if (!block) return;
 
@@ -554,6 +537,7 @@ function isBlockUnfinished(block) {
 window.startWorkoutSession = function () {
     lockPortraitOrientation();
     requestScreenWakeLock();
+    ensureBodyweightZeroDefaults();
 
     const overlay = document.getElementById("readyOverlay");
     if (overlay) {
@@ -681,6 +665,8 @@ function showExercise(index) {
     const blocks = Array.from(document.querySelectorAll(".exercise-block"));
     if (index < 0 || index >= blocks.length) return;
     currentExIndex = index;
+
+    ensureBodyweightZeroDefaults();
 
     const activeBlockRestTime =
         blocks[index].getAttribute("data-rest-time") || 120;
@@ -1037,7 +1023,7 @@ window.addRestTime = function (seconds) {
 
     if (isRestHidden || restEndTimestamp <= 0) {
         let timerView = document.getElementById("timerView");
-        if (startBtn) startBtn.classList.add("hidden");
+        if (startBtn) startRestBtn.classList.add("hidden");
         if (timerView) timerView.classList.remove("hidden");
         maxRestSeconds = Math.max(maxRestSeconds, seconds);
         startRestTimer(seconds);
@@ -1108,6 +1094,8 @@ function syncSequentialSetLocks() {
             });
         });
     });
+
+    ensureBodyweightZeroDefaults();
 }
 
 function updateActiveStateVisuals() {
@@ -1139,7 +1127,13 @@ window.saveSet = function (setId, btnElement) {
 
     const block = weightInput.closest(".exercise-block");
     const loadType = getBlockLoadType(block);
+    const isBodyweightLike = isBodyweightLikeLoadType(loadType);
     const userBodyWeightKg = getUserBodyWeightKg();
+
+    if (isBodyweightLike && String(weightInput.value || "").trim() === "") {
+        weightInput.value = "0";
+        weightInput.setAttribute("data-weight-kg", "0");
+    }
 
     if (block) {
         detectAndSyncIncrementStep(block);
@@ -1161,13 +1155,13 @@ window.saveSet = function (setId, btnElement) {
         rawWeightStr === "" ||
         !Number.isFinite(weight) ||
         weight < 0 ||
-        (loadType !== "bodyweight" && weight <= 0);
+        (!isBodyweightLike && weight <= 0);
 
     const isRepsInvalid = !Number.isFinite(repsNum) || repsNum <= 0;
 
     if (isWeightInvalid || isRepsInvalid) {
         window.showCustomAlert(
-            loadType === "bodyweight"
+            isBodyweightLike
                 ? "Wprowadź ilość powtórzeń (ciężar dodatkowy może wynosić 0 kg)."
                 : "Wprowadź ciężar i ilość powtórzeń.",
         );
@@ -1537,6 +1531,7 @@ window.addEventListener("pk:restore-draft", (event) => {
 
 document.addEventListener("DOMContentLoaded", () => {
     lockPortraitOrientation();
+    ensureBodyweightZeroDefaults();
 
     const serverStart = getServerStartedAtMs();
     if (serverStart > 0) {
@@ -1601,6 +1596,18 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     document.querySelectorAll(".weight-input").forEach((input) => {
+        input.addEventListener("blur", () => {
+            const block = input.closest(".exercise-block");
+            const loadType = getBlockLoadType(block);
+            if (
+                isBodyweightLikeLoadType(loadType) &&
+                String(input.value || "").trim() === ""
+            ) {
+                input.value = "0";
+                input.setAttribute("data-weight-kg", "0");
+            }
+        });
+
         input.addEventListener("change", () => {
             const block = input.closest(".exercise-block");
             const unit = block ? block.getAttribute("data-unit") || "kg" : "kg";
