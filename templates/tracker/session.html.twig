@@ -232,9 +232,7 @@
                     %}
                     {% set effectiveStep = hasCustomStep ? userSteps[machineKey] : defaultStep %}
 
-                    {% set rawLoadType = sets[0].machine.loadType|default('standard') %}
-                    {% set isAbBench = ('ab bench' in machineHaystack) or ('skłony tułowia' in machineHaystack) or ('brzuszk' in machineHaystack) %}
-                    {% set loadType = (rawLoadType == 'standard' and isAbBench) ? 'pushup' : rawLoadType %}
+                    {% set loadType = sets[0].machine.loadType|default('standard') %}
                     {% set isBodyweightLike = loadType in ['bodyweight', 'pushup'] %}
 
                     {% set loadTitle = {

@@ -97,7 +97,7 @@ class AppFixtures extends Fixture
             ],
             [
                 'email' => 'zaneta@pulsekinetic.com',
-                'name' => 'Żameta',
+                'name' => 'Żaneta',
                 'age' => 35,
                 'gender' => 'Kobieta',
                 'weight' => 60.0,
