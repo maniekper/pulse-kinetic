@@ -1,0 +1,98 @@
+<!-- Nagłówki tabeli -->
+<div class="grid grid-cols-12 gap-2 md:gap-4 px-2 md:px-6 py-4 border-b border-outline-variant/20 items-center">
+    <div class="col-span-2 font-headline text-[10px] font-bold text-outline tracking-tighter uppercase">Set</div>
+    <div class="col-span-4 flex justify-center">
+        <div class="inline-flex border border-outline-variant/40 bg-[#131313]" role="group" aria-label="Jednostka ciężaru">
+            <button
+                type="button"
+                data-unit-toggle="kg"
+                onclick="setExerciseUnit(this, 'kg')"
+                class="px-2.5 py-1 font-headline text-[10px] font-black uppercase tracking-widest bg-primary-container text-on-primary-container cursor-pointer transition-colors"
+            >
+                KG
+            </button>
+            <button
+                type="button"
+                data-unit-toggle="lbs"
+                onclick="setExerciseUnit(this, 'lbs')"
+                class="px-2.5 py-1 font-headline text-[10px] font-bold uppercase tracking-widest text-outline hover:text-white cursor-pointer transition-colors"
+            >
+                LBS
+            </button>
+        </div>
+    </div>
+    <div class="col-span-4 font-headline text-[10px] font-bold text-outline tracking-tighter uppercase text-center">REPS</div>
+    <div class="col-span-2 text-right"></div>
+</div>
+
+<!-- Serie -->
+{% for set in sets %}
+    <div id="set-row-{{ set.id }}" class="grid grid-cols-12 gap-2 md:gap-4 px-2 md:px-6 py-3 items-center set-row relative {% if set.isCompleted %}opacity-50 bg-surface-container-low{% else %}kinetic-stripe bg-surface-container-high{% endif %}" data-set-id="{{ set.id }}" data-target-reps="{{ set.reps }}">
+        <div class="col-span-2 font-headline font-bold text-xl md:text-2xl set-number {% if set.isCompleted %}text-on-surface{% else %}text-primary-container{% endif %}">
+            {{ set.setNumber > 9 ? set.setNumber : '0' ~ set.setNumber }}
+        </div>
+
+        <!-- CIĘŻAR (KG / LBS -> ZAPIS W KG) -->
+        <div class="col-span-4 px-1 md:px-2">
+            {% if set.isCompleted %}
+                <div class="bg-surface-container-highest py-2.5 text-center font-headline font-black text-xl text-on-surface completed-weight-display" data-weight-kg="{{ set.weight }}">
+                    {% if isBodyweightLike and set.weight == 0 %}
+                        BW
+                    {% elseif isBodyweightLike and set.weight > 0 %}
+                        +{{ set.weight }}
+                    {% else %}
+                        {{ set.weight }}
+                    {% endif %}
+                </div>
+            {% else %}
+                <div class="flex items-stretch h-11 border border-outline-variant/30 bg-[#131313]">
+                    <button type="button" onclick="adjustWeightValue('weight-{{ set.id }}', -1)" class="w-8 md:w-10 bg-surface-container-highest text-outline hover:text-primary-container hover:bg-[#1a1a1a] transition-colors font-bold text-xl flex items-center justify-center shrink-0 cursor-pointer">-</button>
+                    <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        placeholder="{{ isBodyweightLike ? '0' : '' }}"
+                        id="weight-{{ set.id }}"
+                        data-weight-kg="{{ set.weight > 0 ? set.weight : (isBodyweightLike ? '0' : '') }}"
+                        class="weight-input w-full bg-transparent border-none text-center font-headline font-black text-xl focus:ring-0 text-on-surface p-0 m-0"
+                        value="{{ set.weight > 0 ? set.weight : (isBodyweightLike ? '0' : '') }}"
+                    >
+                    <button type="button" onclick="adjustWeightValue('weight-{{ set.id }}', 1)" class="w-8 md:w-10 bg-surface-container-highest text-outline hover:text-primary-container hover:bg-[#1a1a1a] transition-colors font-bold text-xl flex items-center justify-center shrink-0 cursor-pointer">+</button>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- POWTÓRZENIA -->
+        <div class="col-span-4 px-1 md:px-2">
+            {% if set.isCompleted %}
+                <div class="bg-surface-container-highest py-2.5 text-center font-headline font-black text-xl text-on-surface">{{ set.reps }}</div>
+            {% else %}
+                <div class="flex items-stretch h-11 border border-outline-variant/30 bg-[#131313]">
+                    <button type="button" onclick="adjustValue('reps-{{ set.id }}', -1)" class="w-8 md:w-10 bg-surface-container-highest text-outline hover:text-primary-container hover:bg-[#1a1a1a] transition-colors font-bold text-xl flex items-center justify-center shrink-0 cursor-pointer">-</button>
+                    <input type="number" step="1" id="reps-{{ set.id }}" class="w-full bg-transparent border-none text-center font-headline font-black text-xl focus:ring-0 text-on-surface p-0 m-0" value="{{ set.reps > 0 ? set.reps : '' }}">
+                    <button type="button" onclick="adjustValue('reps-{{ set.id }}', 1)" class="w-8 md:w-10 bg-surface-container-highest text-outline hover:text-primary-container hover:bg-[#1a1a1a] transition-colors font-bold text-xl flex items-center justify-center shrink-0 cursor-pointer">+</button>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="col-span-2 text-right pe-2 set-action-container">
+            {% if set.isCompleted %}
+                <span class="material-symbols-outlined text-primary-container">check_circle</span>
+            {% else %}
+                <button class="material-symbols-outlined text-outline hover:text-primary-container transition-colors save-set-btn cursor-pointer text-3xl" onclick="saveSet({{ set.id }}, this)">check</button>
+            {% endif %}
+        </div>
+    </div>
+{% endfor %}
+
+<!-- WIRTUALNY TRENER -->
+<div id="coach-message-box-{{ sets[0].machine.id }}" class="hidden mb-4 mx-2 md:mx-6 bg-[#131313] border-l-4 border-primary-container p-4 shadow-2xl relative overflow-hidden transition-all duration-500 transform translate-y-[-10px] opacity-0">
+    <div class="absolute -right-10 -top-10 w-40 h-40 bg-primary-container/5 rounded-full blur-3xl"></div>
+    <div class="flex items-start gap-4 relative z-10">
+        <span class="material-symbols-outlined text-primary-container text-3xl animate-bounce" style="animation-duration: 2s;">tips_and_updates</span>
+        <div>
+            <h3 class="font-headline font-black text-xs text-outline uppercase tracking-[0.2em] mb-1">Analiza Serii</h3>
+            <p id="coach-message-text-{{ sets[0].machine.id }}" class="font-body text-on-surface text-sm leading-relaxed font-medium"></p>
+        </div>
+    </div>
+</div>

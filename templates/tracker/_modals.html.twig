@@ -1,0 +1,34 @@
+<!-- Własny Modal Błędu -->
+<div id="customAlertModal" class="fixed inset-0 z-[100000] bg-black/80 backdrop-blur-sm hidden items-center justify-center">
+    <div class="bg-surface-container border-l-4 border-error-container p-8 max-w-md w-full mx-4 shadow-2xl relative">
+        <div class="flex items-start gap-4 mb-6">
+            <span class="material-symbols-outlined text-error-container text-4xl">warning</span>
+            <div>
+                <h3 class="font-headline font-black text-xl text-white uppercase tracking-tighter mb-2">Błąd Walidacji</h3>
+                <p id="customAlertMessage" class="font-body text-on-surface-variant text-sm"></p>
+            </div>
+        </div>
+        <div class="flex justify-end">
+            <button type="button" onclick="closeCustomAlert()" class="bg-[#131313] hover:bg-error-container text-white px-6 py-3 font-headline font-bold text-xs uppercase tracking-widest transition-colors border border-outline-variant/30">
+                ROZUMIEM
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Potwierdzenia Zakończenia -->
+<div id="customConfirmModal" class="fixed inset-0 z-[100000] bg-black/80 backdrop-blur-sm hidden items-center justify-center">
+    <div class="bg-surface-container border-l-4 border-primary-container p-8 max-w-md w-full mx-4 shadow-2xl relative">
+        <div class="flex items-start gap-4 mb-6">
+            <span class="material-symbols-outlined text-primary-container text-4xl">task_alt</span>
+            <div>
+                <h3 class="font-headline font-black text-xl text-white uppercase tracking-tighter mb-2">Zakończenie Treningu</h3>
+                <p class="font-body text-on-surface-variant text-sm">Czy na pewno chcesz zakończyć sesję i zapisać zdobyty tonaż do systemu?</p>
+            </div>
+        </div>
+        <div class="flex justify-end gap-3">
+            <button type="button" onclick="closeCustomConfirm()" class="bg-[#131313] hover:bg-surface-container-highest text-white px-6 py-3 font-headline font-bold text-xs uppercase tracking-widest transition-colors border border-outline-variant/30">ANULUJ</button>
+            <button type="button" onclick="submitWorkoutForm()" class="bg-primary-container hover:bg-primary-dim text-on-primary-container px-6 py-3 font-headline font-black text-xs uppercase tracking-widest transition-colors shadow-lg">ZAKOŃCZ</button>
+        </div>
+    </div>
+</div>

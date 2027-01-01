@@ -1,0 +1,42 @@
+<!-- KOMPAKTOWY PASEK PRZERWY (GDY UŻYTKOWNIK PRZEGLĄDA ĆWICZENIE) -->
+<div id="mobileRestMiniBar" class="fixed top-16 left-0 right-0 z-[99990] lg:hidden hidden bg-[#141414]/95 backdrop-blur-md border-b-2 border-primary-container px-4 py-2.5 shadow-2xl">
+    <div class="flex items-center justify-between gap-3 max-w-xl mx-auto">
+        <button
+            type="button"
+            onclick="expandMobileRestOverlay()"
+            class="flex items-center gap-2.5 text-left cursor-pointer"
+            title="Rozwiń pełny ekran przerwy"
+        >
+            <span class="material-symbols-outlined text-primary-container text-xl">timer</span>
+            <div>
+                <span class="block font-label text-[9px] font-bold text-outline uppercase tracking-widest leading-none">PRZERWA</span>
+                <span id="mobileMiniTimerDisplay" class="font-headline font-black text-xl text-primary-container tracking-tight">--:--</span>
+            </div>
+        </button>
+
+        <div class="flex items-center gap-2">
+            <button
+                type="button"
+                onclick="addRestTime(30)"
+                class="cursor-pointer bg-surface-container-highest text-on-surface px-3 py-2 font-headline font-bold text-xs uppercase tracking-wider border border-outline-variant/30"
+            >
+                +30s
+            </button>
+            <button
+                type="button"
+                onclick="skipRestTime()"
+                class="cursor-pointer bg-primary-container text-on-primary-container px-3.5 py-2 font-headline font-black text-xs uppercase tracking-wider"
+            >
+                POMIŃ
+            </button>
+            <button
+                type="button"
+                onclick="expandMobileRestOverlay()"
+                class="cursor-pointer bg-[#1a1a1a] text-outline hover:text-white p-2 border border-outline-variant/30 flex items-center justify-center"
+                title="Pełny ekran"
+            >
+                <span class="material-symbols-outlined text-base">open_in_full</span>
+            </button>
+        </div>
+    </div>
+</div>

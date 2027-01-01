@@ -1,0 +1,214 @@
+{% set primaryMuscleNames = [] %}
+{% for m in sets[0].machine.primaryMuscles %}
+    {% set primaryMuscleNames = primaryMuscleNames|merge([m.name]) %}
+{% endfor %}
+{% set secondaryMuscleNames = [] %}
+{% for m in sets[0].machine.secondaryMuscles %}
+    {% set secondaryMuscleNames = secondaryMuscleNames|merge([m.name]) %}
+{% endfor %}
+
+{% set userSteps = app.user.exerciseIncrementSteps is defined and app.user.exerciseIncrementSteps is not null ? app.user.exerciseIncrementSteps : {} %}
+{% set machineKey = '' ~ sets[0].machine.id %}
+{% set hasCustomStep = userSteps[machineKey] is defined and userSteps[machineKey] > 0 %}
+{% set machineNameLower = sets[0].machine.name|lower %}
+{% set machineCatLower = sets[0].machine.category is defined and sets[0].machine.category ? sets[0].machine.category|lower : '' %}
+{% set machineHaystack = machineNameLower ~ ' ' ~ machineCatLower %}
+
+{% set isDumbbell = ('hantl' in machineHaystack) or ('dumbbell' in machineHaystack) %}
+{% set isPlateLoaded = not isDumbbell and (
+    ('sztang' in machineHaystack) or
+    ('barbell' in machineHaystack) or
+    ('gryf' in machineHaystack) or
+    ('krążk' in machineHaystack) or
+    ('krazk' in machineHaystack) or
+    ('talerz' in machineHaystack) or
+    ('plate' in machineHaystack) or
+    ('smith' in machineHaystack)
+) %}
+{% set isCable = not isDumbbell and not isPlateLoaded and (
+    ('bram' in machineHaystack) or
+    ('wyciąg' in machineHaystack) or
+    ('wyciag' in machineHaystack) or
+    ('link' in machineHaystack) or
+    ('cable' in machineHaystack) or
+    ('crossover' in machineHaystack) or
+    ('pulley' in machineHaystack)
+) %}
+{% set isSmallStack = not isDumbbell and not isPlateLoaded and not isCable and (
+    ('biceps' in machineHaystack) or
+    ('triceps' in machineHaystack) or
+    ('bark' in machineHaystack) or
+    ('wznos' in machineHaystack) or
+    ('odwodz' in machineHaystack) or
+    ('przywodz' in machineHaystack) or
+    ('prostowanie nóg' in machineHaystack) or
+    ('prostowanie nog' in machineHaystack) or
+    ('uginanie nóg' in machineHaystack) or
+    ('uginanie nog' in machineHaystack) or
+    ('brzuch' in machineHaystack)
+) %}
+
+{% set equipmentType = isDumbbell ? 'dumbbell' : (isPlateLoaded ? 'plate' : (isCable ? 'cable' : (isSmallStack ? 'stack_small' : 'stack_heavy'))) %}
+{% set dumbbellSystem = sets[0].machine.dumbbellStepSystem is defined and sets[0].machine.dumbbellStepSystem ? sets[0].machine.dumbbellStepSystem : 'us_2_5kg' %}
+{% set machineConfiguredStep = sets[0].machine.incrementStep is defined and sets[0].machine.incrementStep > 0 ? sets[0].machine.incrementStep : 0 %}
+
+{% set defaultStep = isDumbbell
+    ? (dumbbellSystem == 'eu_2kg' ? 2.0 : 2.5)
+    : (isPlateLoaded or isCable or isSmallStack
+        ? (machineConfiguredStep > 0 ? machineConfiguredStep : 2.5)
+        : (machineConfiguredStep > 0 and machineConfiguredStep != 2.5 ? machineConfiguredStep : 5.0))
+%}
+{% set effectiveStep = hasCustomStep ? userSteps[machineKey] : defaultStep %}
+
+{% set loadType = sets[0].machine.loadType|default('standard') %}
+{% set isBodyweightLike = loadType in ['bodyweight', 'pushup'] %}
+
+{% set loadTitle = {
+    'assisted': 'Asysta na stosie (odciążenie)',
+    'bodyweight': 'Masa ciała / obciążenie dodatkowe',
+    'pushup': 'Masa ciała (~65% masy ciała) / obciążenie dodatkowe',
+    'dumbbell_pair': 'Para hantli',
+    'unilateral': 'Ćwiczenie jednostronne',
+    'standard': 'Ciężar całkowity'
+}[loadType] ?? 'Ciężar całkowity' %}
+
+<!-- BLOK ĆWICZENIA -->
+<section
+    class="bg-surface-container p-6 relative exercise-block"
+    data-machine-id="{{ sets[0].machine.id }}"
+    data-increment-step="{{ effectiveStep }}"
+    data-has-custom-step="{{ hasCustomStep ? '1' : '0' }}"
+    data-equipment-type="{{ equipmentType }}"
+    data-dumbbell-system="{{ dumbbellSystem }}"
+    data-load-type="{{ loadType }}"
+    data-unit="kg"
+    data-primary-muscles="{{ primaryMuscleNames|join(',') }}"
+    data-secondary-muscles="{{ secondaryMuscleNames|join(',') }}"
+    data-rest-time="{{ restTimes[machineName] }}"
+    style="display: none;"
+>
+    <div class="flex flex-col gap-6">
+        <div class="flex flex-col gap-6 items-start">
+            <div class="flex-1 flex flex-col w-full">
+
+                <!-- NAGŁÓWEK + GÓRNY PASEK NAWIGACJI (TYLKO NIEUKOŃCZONE ĆWICZENIA) -->
+                <div class="flex flex-col gap-4 mb-6 border-b border-outline-variant/20 pb-4">
+                    <h2 class="font-headline text-3xl md:text-4xl font-black uppercase leading-none tracking-tighter italic m-0">
+                        <span class="ex-number text-primary-container">{{ exerciseIndex > 9 ? exerciseIndex : '0' ~ exerciseIndex }}</span>. {{ machineName }}
+                    </h2>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 items-center gap-2 w-full">
+                        <div class="col-span-2 sm:col-span-1 sm:order-2 flex justify-center">
+                            <span class="current-ex-label w-full sm:w-auto bg-[#131313] border border-outline-variant/20 px-3.5 py-2 font-headline font-bold text-outline text-[10px] tracking-widest uppercase text-center">
+                                ĆWICZENIE -- Z --
+                            </span>
+                        </div>
+
+                        <div class="col-span-1 sm:order-1 flex justify-start">
+                            <button
+                                type="button"
+                                onclick="navigateUnfinishedExercise(-1)"
+                                class="prev-ex-btn w-full sm:w-auto justify-center bg-[#131313] border border-outline-variant/30 text-[#767575] hover:text-primary-container hover:border-primary-container/50 px-3.5 py-2 font-headline font-bold text-[10px] uppercase tracking-widest flex items-center gap-1.5 transition-all cursor-pointer shadow-lg"
+                            >
+                                <span class="material-symbols-outlined text-sm">arrow_back</span>
+                                POPRZEDNIE
+                            </button>
+                        </div>
+
+                        <div class="col-span-1 sm:order-3 flex justify-end">
+                            <button
+                                type="button"
+                                onclick="navigateUnfinishedExercise(1)"
+                                class="next-ex-btn w-full sm:w-auto justify-center bg-[#131313] border border-outline-variant/30 text-[#767575] hover:text-primary-container hover:border-primary-container/50 px-3.5 py-2 font-headline font-bold text-[10px] uppercase tracking-widest flex items-center gap-1.5 transition-all cursor-pointer shadow-lg"
+                            >
+                                NASTĘPNE
+                                <span class="material-symbols-outlined text-sm">arrow_forward</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Zdjęcia Maszyny -->
+                <div class="w-full flex flex-col gap-4 shrink-0 mb-8 max-w-4xl mx-auto">
+                    <div class="grid grid-cols-2 gap-6">
+                        <div class="relative bg-[#1a1a1a] border border-white/10 flex items-center justify-center overflow-hidden aspect-[4/5] shadow-xl">
+                            <span class="absolute top-4 left-4 bg-black px-3 py-1.5 font-headline font-black text-[12px] text-white tracking-widest uppercase z-10 border border-white/20">F1</span>
+                            <img src="{{ asset('images/machines/' ~ sets[0].machine.imageStart) }}" class="w-full h-full object-cover mix-blend-luminosity opacity-90">
+                        </div>
+                        <div class="relative bg-[#1a1a1a] border border-white/10 flex items-center justify-center overflow-hidden aspect-[4/5] shadow-xl">
+                            <span class="absolute top-4 left-4 bg-black px-3 py-1.5 font-headline font-black text-[12px] text-white tracking-widest uppercase z-10 border border-white/20">F2</span>
+                            <img src="{{ asset('images/machines/' ~ sets[0].machine.imageEnd) }}" class="w-full h-full object-cover mix-blend-luminosity opacity-90">
+                        </div>
+                    </div>
+                </div>
+
+                <p class="text-on-surface-variant font-body text-sm max-w-2xl mb-8 leading-relaxed">
+                    {{ sets[0].machine.description }}
+                </p>
+
+                {% if sets[0].machine.tips %}
+                    <div class="max-w-2xl mb-8 bg-[#131313] border-l-2 border-primary-container p-4">
+                        <div class="font-headline font-bold text-[10px] text-primary-container uppercase tracking-widest mb-1">
+                            TIPS / WSKAZÓWKI DODATKOWE
+                        </div>
+                        <p class="text-on-surface-variant font-body text-xs leading-relaxed m-0">
+                            {{ sets[0].machine.tips|nl2br }}
+                        </p>
+                    </div>
+                {% endif %}
+
+                <!-- Instrukcja wpisywania ciężaru -->
+                <div class="mb-2 flex flex-col gap-1.5 text-xs text-outline bg-[#131313] border border-outline-variant/20 px-3.5 py-2.5">
+                    <div class="flex items-center gap-2">
+                        <span class="material-symbols-outlined text-primary-container text-base">info</span>
+                        <span class="font-headline uppercase tracking-wider text-[10px]">
+                            Tryb ciężaru: <strong class="text-on-surface">{{ loadTitle }}</strong>
+                        </span>
+                    </div>
+
+                    {% if loadType == 'assisted' %}
+                        <div class="pl-6 text-[11px] text-on-surface-variant leading-snug">
+                            Wpisz <strong class="text-on-surface">wartość asysty ze stosu</strong> (np. 25 kg — im mniej, tym trudniej).
+                            {% if userWeight %}
+                                Twoja waga: <strong class="text-primary-container">{{ userWeight }} kg</strong>
+                                • Realnie ciągniesz: <strong class="text-primary-container" id="assisted-preview-{{ sets[0].machine.id }}">—</strong>
+                            {% else %}
+                                <span class="text-error-container font-bold">Brak masy ciała w profilu</span> — uzupełnij wagę, aby poprawnie liczyć odciążenie.
+                            {% endif %}
+                        </div>
+                    {% elseif loadType == 'pushup' %}
+                        <div class="pl-6 text-[11px] text-on-surface-variant leading-snug">
+                            Wpisz <strong class="text-on-surface">obciążenie dodatkowe</strong> (np. talerz lub kamizelka). Dla samej masy ciała wpisz <strong class="text-primary-container">0</strong> (liczymy ok. 65% masy ciała + dodatek).
+                        </div>
+                    {% elseif loadType == 'bodyweight' %}
+                        <div class="pl-6 text-[11px] text-on-surface-variant leading-snug">
+                            Wpisz <strong class="text-on-surface">obciążenie dodatkowe</strong> (np. pas, kamizelkę lub talerz). Dla samej masy ciała wpisz <strong class="text-primary-container">0</strong>.
+                        </div>
+                    {% elseif loadType == 'dumbbell_pair' %}
+                        <div class="pl-6 text-[11px] text-on-surface-variant leading-snug">
+                            Wpisz wagę <strong class="text-on-surface">1 hantla</strong> — do objętości treningowej liczymy parę (x2).
+                        </div>
+                    {% elseif loadType == 'unilateral' %}
+                        <div class="pl-6 text-[11px] text-on-surface-variant leading-snug">
+                            Wpisz ciężar na <strong class="text-on-surface">1 stronę</strong> — do objętości liczymy obie strony.
+                        </div>
+                    {% else %}
+                        <div class="pl-6 text-[11px] text-on-surface-variant leading-snug">
+                            Wpisz <strong class="text-on-surface">łączny ciężar</strong> na maszynie lub sztandze.
+                        </div>
+                    {% endif %}
+                </div>
+
+                {% include 'tracker/_sets_table.html.twig' with {
+                    sets: sets,
+                    isBodyweightLike: isBodyweightLike
+                } only %}
+
+                {% include 'tracker/_cardio_drawer.html.twig' with {
+                    session: session,
+                    cardioMachines: cardioMachines
+                } only %}
+            </div>
+        </div>
+    </div>
+</section>
